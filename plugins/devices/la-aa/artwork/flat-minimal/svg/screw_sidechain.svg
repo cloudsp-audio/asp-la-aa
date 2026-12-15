@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 320 320" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <g id="screwSidechain" transform="matrix(2.569587,0,0,2.560204,-645.794331,-794.426249)">
+        <g id="nut" transform="matrix(0.999933,-0.011549,0.011549,0.999933,-4.2846,3.646607)">
+            <path d="M313.588,344.222L338.332,358.508L338.332,387.079L313.588,401.364L288.845,387.079L288.845,358.508L313.588,344.222Z" style="fill:rgb(98,98,98);fill-rule:nonzero;"/>
+        </g>
+        <g id="head">
+            <circle cx="313.589" cy="372.793" r="16.482" style="fill:rgb(152,152,152);"/>
+        </g>
+        <g id="slot" transform="matrix(0.99754,-0,-0.003425,1.002466,2.047811,-0.919131)">
+            <rect x="299.835" y="370.64" width="27.508" height="4.307" style="fill:rgb(32,34,41);"/>
+        </g>
+    </g>
+</svg>
