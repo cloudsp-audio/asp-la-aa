@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <stdexcept>
 
 namespace analog::la_aa {
@@ -37,21 +38,14 @@ double midBandTapOhms(double generatorOhms) noexcept {
     return parallel(parallel(sourceOhms, values::r5Ohms) + values::r6Ohms, values::r2Ohms);
 }
 
-// spec §3 PEAK REDUCTION: share of the track below the wiper.
-double peakReductionFraction(double dial) noexcept {
-    const auto &points = values::peakReductionTaper;
+// spec §3 tapers: share of the track below the wiper.
+double wiperShare(std::span<const values::TaperPoint> points, double dial) noexcept {
     std::size_t upper = 1;
     while (upper + 1 < points.size() && dial > points[upper].dial)
         ++upper;
     const values::TaperPoint &from = points[upper - 1];
     const values::TaperPoint &to = points[upper];
     return from.wiper + (dial - from.dial) / (to.dial - from.dial) * (to.wiper - from.wiper);
-}
-
-// spec §3 GAIN: share of the track below the wiper.
-double gainFraction(double dial) noexcept {
-    constexpr double base = amplifier_values::gainTaperBase;
-    return (std::pow(base, dial / 100.0) - 1.0) / (base - 1.0);
 }
 
 } // namespace
@@ -82,7 +76,7 @@ void LevelingAmp::prepare(double sampleRate, int maxBlockSize, int numChannels) 
 // stageResetCount_ counts over the instance's life and is not cleared.
 void LevelingAmp::reset() noexcept {
     channels_ = {};
-    sideChains_ = {};
+    cells_ = {};
     controls_ = readTargets();
     sideChain_.setHfSidechainOhms(controls_.r37Ohms);
     samplesToR37Step_ = 0;
@@ -91,10 +85,11 @@ void LevelingAmp::reset() noexcept {
 
 // spec §3: dial positions to circuit values. COMPRESS shorts R7 (§4 S2, SW3).
 LevelingAmp::Controls LevelingAmp::readTargets() const noexcept {
-    return {
-        peakReductionFraction(targets_[peakReduction].load()), gainFraction(targets_[gain].load()),
-        targets_[mode].load() >= 0.5 ? values::r7Ohms : 0.0,
-        targets_[sidechainHf].load() / parameterInfo[sidechainHf].maximum * values::r37MaximumOhms};
+    return {wiperShare(values::peakReductionTaper, targets_[peakReduction].load()),
+            wiperShare(amplifier_values::gainTaper, targets_[gain].load()),
+            targets_[mode].load() >= 0.5 ? values::r7Ohms : 0.0,
+            targets_[sidechainHf].load() / parameterInfo[sidechainHf].maximum *
+                values::r37MaximumOhms};
 }
 
 void LevelingAmp::advanceControls(const Controls &targets) noexcept {
@@ -128,18 +123,40 @@ void LevelingAmp::process(float *const *io, int numChannels, int numSamples) noe
     const Controls targets = readTargets();
     const bool linkedPair =
         config_.stereoLink && channels == 2 && io[0] != nullptr && io[1] != nullptr;
+    const bool resting = isResting(io, channels, samples);
+    const int cellsInUse = config_.stereoLink ? 1 : channels;
+    if (resting)
+        for (int channel = 0; channel < channels; ++channel)
+            std::fill_n(io[channel], samples, 0.0f);
     for (int i = 0; i < samples; ++i) {
         advanceControls(targets);
-        if (linkedPair)
+        if (resting)
+            for (int cell = 0; cell < cellsInUse; ++cell)
+                cell_.processSample(cells_[static_cast<std::size_t>(cell)], 0.0);
+        else if (linkedPair)
             processLinkedPair(io, i);
         else if (config_.stereoLink)
-            processSample(sideChains_[0], io, 0, channels, i);
+            processSample(cells_[0], io, 0, channels, i);
         else
             for (int channel = 0; channel < channels; ++channel)
-                processSample(sideChains_[static_cast<std::size_t>(channel)], io, channel,
-                              channel + 1, i);
+                processSample(cells_[static_cast<std::size_t>(channel)], io, channel, channel + 1,
+                              i);
     }
     updateGainReduction(channels);
+}
+
+// Silence into circuits without any charge gives silence and leaves them as they are. Only the
+// cells go on, because the panel glows a little at 0 V. -0 and
+// denormal input is silence too.
+bool LevelingAmp::isResting(const float *const *io, int channels, int samples) const noexcept {
+    for (int channel = 0; channel < channels; ++channel) {
+        if (io[channel] == nullptr ||
+            !(channels_[static_cast<std::size_t>(channel)] == ChannelState{}) ||
+            !std::all_of(io[channel], io[channel] + samples,
+                         [](float value) { return value == 0.0f; }))
+            return false;
+    }
+    return channels > 0;
 }
 
 // spec §4 S2: node C against the same divider with a dark cell.
@@ -149,24 +166,27 @@ void LevelingAmp::updateGainReduction(int channels) noexcept {
     double deepestDb = 0.0;
     const int cells = config_.stereoLink ? std::min(channels, 1) : channels;
     for (int i = 0; i < cells; ++i) {
-        const OptoCell::State &cell = sideChains_[static_cast<std::size_t>(i)].cell;
-        const double ratio = (dividerSiemens + cell_.siemens(cell)) / darkSiemens;
+        const double cellSiemens = cell_.siemens(cells_[static_cast<std::size_t>(i)]);
+        const double ratio = (dividerSiemens + cellSiemens) / darkSiemens;
         deepestDb = std::max(deepestDb, 20.0 * std::log10(ratio));
     }
     gainReductionDb_.store(deepestDb, std::memory_order_relaxed);
 }
 
-// One sample of the channels that share a side-chain.
+// One sample of the channels that share a cell. spec §4 P5: the larger panel voltage drives it, so
+// the louder side sets the reduction. Choosing behind the side-chains keeps their filters free of
+// jumps when the louder side changes.
 // The cell's conductance from the previous sample closes the loop. Light only adds conductance and
 // the dark cell loses it over milliseconds, so one sample of delay cannot make the gain oscillate.
 // A hard onset can overshoot by one sample of light.
-void LevelingAmp::processSample(SideChainState &sideChain, float *const *io, int firstChannel,
+void LevelingAmp::processSample(OptoCell::State &cell, float *const *io, int firstChannel,
                                 int endChannel, int sample) noexcept {
     const InputAttenuator::CellFeed feed =
-        attenuator_.feedFor(cell_.siemens(sideChain.cell), controls_.r7Ohms);
+        attenuator_.feedFor(cell_.siemens(cell), controls_.r7Ohms);
+    const double swingVolts = OptoCell::driverSwingVolts(cell);
     std::array<double, maxChannels> cellVolts{};
-    double wiperVoltsSum = 0.0;
-    int activeChannels = 0;
+    double loudestPanelVolts = 0.0;
+    bool anyChannel = false;
     for (int channel = firstChannel; channel < endChannel; ++channel) {
         if (io[channel] == nullptr)
             continue;
@@ -174,19 +194,20 @@ void LevelingAmp::processSample(SideChainState &sideChain, float *const *io, int
         const AttenuatorVolts volts = attenuator_.processSample(
             channels_[index].attenuator, lineVoltsOf(io[channel][sample]), feed);
         cellVolts[index] = volts.cell;
-        wiperVoltsSum += controls_.peakReductionWiper * volts.tap;
-        ++activeChannels;
+        loudestPanelVolts = std::max(loudestPanelVolts,
+                                     std::abs(panelVolts(channels_[index], volts.tap, swingVolts)));
+        anyChannel = true;
     }
-    if (activeChannels == 0)
+    if (!anyChannel)
         return;
-    driveCell(sideChain, wiperVoltsSum / activeChannels);
+    cell_.processSample(cell, loudestPanelVolts);
 
     for (int channel = firstChannel; channel < endChannel; ++channel) {
         if (io[channel] == nullptr)
             continue;
         const auto index = static_cast<std::size_t>(channel);
         // GAIN is behind the side-chain's tap, so it cannot change the compression.
-        writeOutput(sideChain, io, channel, sample,
+        writeOutput(cell, io, channel, sample,
                     amplifier_.processSample(channels_[index].amplifier,
                                              controls_.gainWiper * cellVolts[index]));
     }
@@ -194,44 +215,49 @@ void LevelingAmp::processSample(SideChainState &sideChain, float *const *io, int
 
 // processSample() for two linked channels in lockstep, bit for bit the same.
 void LevelingAmp::processLinkedPair(float *const *io, int sample) noexcept {
-    SideChainState &sideChain = sideChains_[0];
+    OptoCell::State &cell = cells_[0];
     const InputAttenuator::CellFeed feed =
-        attenuator_.feedFor(cell_.siemens(sideChain.cell), controls_.r7Ohms);
-    const std::array<AttenuatorVolts, 2> volts =
-        attenuator_.processPair(channels_[0].attenuator, channels_[1].attenuator,
-                                lineVoltsOf(io[0][sample]), lineVoltsOf(io[1][sample]), feed);
-    double wiperVoltsSum = 0.0;
-    for (const AttenuatorVolts &channel : volts)
-        wiperVoltsSum += controls_.peakReductionWiper * channel.tap;
-    driveCell(sideChain, wiperVoltsSum / 2);
+        attenuator_.feedFor(cell_.siemens(cell), controls_.r7Ohms);
+    const double swingVolts = OptoCell::driverSwingVolts(cell);
+    const AttenuatorPairVolts volts = attenuator_.processPair(
+        channels_[0].attenuator, channels_[1].attenuator,
+        analog::math::pairOf(lineVoltsOf(io[0][sample]), lineVoltsOf(io[1][sample])), feed);
+    const analog::math::DoublePair panel =
+        abs(sideChain_.processPair(channels_[0].drive, channels_[1].drive,
+                                   analog::math::splat(controls_.peakReductionWiper) * volts.tap,
+                                   values::r3Share, swingVolts));
+    cell_.processSample(cell, std::max(leftOf(panel), rightOf(panel)));
 
+    const analog::math::DoublePair wiperVolts =
+        analog::math::splat(controls_.gainWiper) * volts.cell;
     const std::array<double, 2> outputVolts = amplifier_.processPair(
-        channels_[0].amplifier, channels_[1].amplifier, controls_.gainWiper * volts[0].cell,
-        controls_.gainWiper * volts[1].cell);
+        channels_[0].amplifier, channels_[1].amplifier, leftOf(wiperVolts), rightOf(wiperVolts));
     for (int channel = 0; channel < 2; ++channel)
-        writeOutput(sideChain, io, channel, sample, outputVolts[static_cast<std::size_t>(channel)]);
+        writeOutput(cell, io, channel, sample, outputVolts[static_cast<std::size_t>(channel)]);
 }
 
 double LevelingAmp::lineVoltsOf(float input) const noexcept {
     return std::isfinite(input) ? static_cast<double>(input) * config_.fullScaleVolts : 0.0;
 }
 
-// spec §4 P5: the link ties node S of two equal units, which leaves the mean of their node S
-// voltages there. V3 is linear up to node S, so one V3 fed with the mean gives the same.
-void LevelingAmp::driveCell(SideChainState &sideChain, double meanWiperVolts) noexcept {
-    const double panelVolts =
-        sideChain_.processSample(sideChain.drive, meanWiperVolts, values::r3Share);
-    cell_.processSample(sideChain.cell, panelVolts);
+// spec §4 P1: the PEAK REDUCTION wiper to the light panel.
+double LevelingAmp::panelVolts(ChannelState &channel, double tapVolts,
+                               double swingVolts) const noexcept {
+    return sideChain_.processSample(channel.drive, controls_.peakReductionWiper * tapVolts,
+                                    values::r3Share, swingVolts);
 }
 
-void LevelingAmp::writeOutput(SideChainState &sideChain, float *const *io, int channel, int sample,
+void LevelingAmp::writeOutput(OptoCell::State &cell, float *const *io, int channel, int sample,
                               double outputVolts) noexcept {
     if (std::isfinite(outputVolts)) {
         io[channel][sample] = static_cast<float>(outputVolts * perFullScaleVolt_);
         return;
     }
     channels_[static_cast<std::size_t>(channel)] = {};
-    sideChain = {};
+    cell = {};
+    if (config_.stereoLink)
+        for (ChannelState &linked : channels_)
+            linked.drive = {};
     ++stageResetCount_;
     io[channel][sample] = 0.0f;
 }

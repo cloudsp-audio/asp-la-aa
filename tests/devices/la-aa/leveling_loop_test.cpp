@@ -40,13 +40,16 @@ TEST_CASE("la_aa_loop: gain structure without compression", "[sanity]") {
         const std::vector<double> peak = {peakForDbm(inputDbm)};
         return outputDbm(staircasePeaks({.gain = gain}, kRate, kToneHz, peak, 1.0)[0]) - inputDbm;
     };
-    // Whole unit 40 +/- 1 dB at GAIN 100 [SVC-1]. The band also allows for the 0.9 dB between a
-    // matched line and the loaded input terminals.
-    const double full = unitGainDb(100.0, -40.0);
-    CHECK_THAT(full, WithinAbs(40.0, 2.0));
-    // Pot taper: 2 % at mid-rotation [FOR-13] = -34 dB.
+    // The reference plugin, on the plugin's own line, quiet tone.
+    const auto pluginGainDb = [](double gain) {
+        return gainToDb(staircasePeaks({.gain = gain, .line = LevelingAmpConfig{}}, kRate, kToneHz,
+                                       {dbToGain(-30.0)}, 1.0)[0]) +
+               30.0;
+    };
+    const double full = pluginGainDb(100.0);
+    CHECK_THAT(full, WithinAbs(35.06, 2.0));
+    CHECK_THAT(pluginGainDb(50.0) - full, WithinAbs(14.50 - 35.06, 1.0));
     const double half = unitGainDb(50.0, -40.0);
-    CHECK_THAT(half - full, WithinAbs(-34.0, 1.0));
     // PEAK REDUCTION 0 gives no gain reduction: the gain is the same at every level.
     for (const double inputDbm : {-20.0, -10.0, 0.0}) {
         INFO(inputDbm << " dBm in");

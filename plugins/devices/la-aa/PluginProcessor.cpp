@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 
 #include "AnimationState.h"
+#include "FactoryPresetHistory.h"
 #include "FactoryPresets.h"
 #include "GpuAccelerationState.h"
 #include "LevelerEditor.h"
@@ -88,6 +89,7 @@ analog::presets::PresetConfig createPresetConfig() {
                                 analog::abcompare::AbCompare::comparisonKey};
     config.stateDefaults = {{trimLinkKey, defaultTrimLink}};
     config.embedded = &factoryPresetFiles;
+    config.factoryHistory.assign(std::begin(analog::presets::factoryPresetHistory), std::end(analog::presets::factoryPresetHistory));
     return config;
 }
 
@@ -509,7 +511,7 @@ juce::AudioProcessorEditor *LevelerProcessor::createEditor() {
         const auto status = oversamplingStatus().read();
         OversamplingDiagnosticsView view;
         view.realtimeLatencySamples =
-            deviceReady_ ? device_.latencyFor({realtimeFactor_.load(), realtimePhase_.load()}) : 0;
+            deviceReady_ ? device_.exactLatencyFor({realtimeFactor_.load(), realtimePhase_.load()}) : -1.0;
         view.offlinePassRunning = status.offlinePassRunning;
         view.lastOfflinePassSeconds = status.lastOfflinePassSeconds;
         view.lastOfflinePassFactor = static_cast<int>(status.lastOfflinePassFactor);

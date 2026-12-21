@@ -34,6 +34,19 @@ Inside the original, the audio lights a small lamp. A light-sensitive cell (the 
 sits next to the lamp, and the more light it gets, the more it turns the level down. The cell
 reacts fast but lets go slowly, and that is where most of the sound comes from.
 
+### The original unit and how it is used
+
+The unit that inspired this plugin is a studio compressor from the 1960s. Its sound goes through a
+small lamp and a light-sensitive cell, which acts as the volume control. It has only two main knobs
+and one switch, so it is quick to use. Engineers reach for it in three ways:
+
+- **On vocals**, to keep the level even without a pumping sound.
+- **On bass**, so every note sits at about the same level.
+- **On a mix or a group**, a little at a time, as gentle "glue".
+
+ASP LA-AA is our own software model of this kind of unit. It is not made by, or approved by, any
+hardware maker.
+
 What you get:
 
 - **Two-knob operation**: PEAK REDUCTION sets how much it compresses, GAIN sets the output level.
@@ -44,6 +57,22 @@ What you get:
 - A VU meter that shows gain reduction or output level.
 - Input and output trims, a dry/wet Mix, A/B compare and presets.
 - Optional oversampling (up to 4x), with separate settings for playback and for rendering.
+
+### Our extra features (the top bar)
+
+The strip above the panel holds tools the original did not have. Each is explained in
+[The top bar](#6-the-top-bar).
+
+| Feature | In one line |
+|---|---|
+| **Presets** | Factory settings sorted by instrument, plus your own. Load, save and browse them. |
+| **A / B** | Two slots, to compare two settings at once. |
+| **In and Out trims** | Set the level into and out of the plugin, -24 to +24 dB each. |
+| **Link** | Moves In and Out in opposite directions, so the loudness stays about the same. |
+| **Mix** | Blends the clean and processed sound, 0 to 100 %, for parallel compression. |
+| **Power (bypass)** | Switches the plugin off and on without clicks. |
+| **Oversampling** | Runs the plugin at 2x or 4x for cleaner highs, at the cost of CPU. |
+| **Menu** | Window size, graphics options, preset folder, help and About. |
 
 Formats: VST3 and CLAP, for Windows, macOS and Linux. The plugin works on mono and stereo tracks.
 On stereo tracks both sides are always reduced together, so the stereo image does not move.
@@ -520,14 +549,125 @@ off at equal loudness.
 
 ## 10. How it measures
 
-We measured ASP LA-AA in our own lab with test tones (1 kHz unless stated). The numbers below
-describe the plugin, so you know what to expect.
+UADx LA-2A, Relic RF-2A and Analog Obsession LALA are trademarks of their respective owners. They
+are named only to say what was measured; their owners have not endorsed or reviewed this plugin.
 
-![Input against output, COMPRESS and LIMIT](images/comparison-1-static-curves.png)
+These graphs come from our own test tones (1 kHz unless stated), run through the finished plugin at
+48 kHz. They show what the plugin does, so you know what to expect. Each graph answers one
+question, and the text under it says how to read it. Four plugins are measured the same way and
+drawn together: ASP LA-AA 1.0.0, UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA
+3.1.0. Unless a graph says otherwise, the plugin is otherwise at its start values.
 
-![Release: gain reduction over time after the tone stops](images/comparison-2-release.png)
+**How the levels were matched.**
+- GAIN was set so that a quiet 1 kHz tone (-50 dBFS, PEAK REDUCTION 0) comes out +5.5 dB louder on
+  all four. That is GAIN 30 on ASP LA-AA and UADx LA-2A, GAIN 51.9 on Relic RF-2A and GAIN 43.9 on
+  Analog Obsession LALA. At GAIN 30 the last two give -5.1 dB and -0.1 dB.
+- PEAK REDUCTION is at the same printed number on every plugin (0, 40, 60, 80).
 
-![Gain reduction against frequency](images/comparison-3-sidechain-frequency.png)
+**What could not be set exactly the same.**
+- The same PEAK REDUCTION number does not give the same squeeze. At a 0 dBFS tone and PEAK REDUCTION
+  60, gain reduction in COMPRESS is 20.1 dB (ASP LA-AA), 20.3 dB (UADx LA-2A), 20.0 dB (Relic
+  RF-2A) and 14.3 dB (Analog Obsession LALA). In LIMIT it is 23.3, 23.1, 21.7 and 27.1 dB. We read
+  the RF-2A and LALA dials as 0 to 100 straight across their travel; their panel text was not read.
+- The mode switch of Analog Obsession LALA has no text. We named its two positions by how they
+  behave: the one that settles near 2:1 is called COMPRESS here, the one near 20:1 is called LIMIT.
+- On Relic RF-2A, Auto Gain was turned off, because it would hide the compression. Its other
+  controls stayed at their defaults.
+- Oversampling is off on all four.
+
+**ASP LA-AA was tuned toward UADx LA-2A**, so those two lying close together on the graphs is by
+design. It does not show that either is close to a real unit.
+
+### How hard does COMPRESS squeeze loud sounds?
+
+![Output level against input level in COMPRESS mode](images/1-compress-curves.png)
+
+Follow a line from left to right (input level in dBFS, output level in dBFS). Where it bends away
+from the grey dashed line, the compressor starts to turn the sound down. The higher PEAK REDUCTION
+is, the earlier and harder it bends.
+
+- With PEAK REDUCTION 0 nothing is compressed: a 0 dBFS tone in comes out at about +4.4 dBFS.
+- With 40, 60 and 80, the same tone comes out at about -8.3, -14.6 and -24.3 dBFS.
+- At +12 dBFS in, PEAK REDUCTION 40 gives about -5.6 dBFS out, against +6.0 dBFS with no
+  compression.
+- Left panel, all four plugins at PEAK REDUCTION 60: ASP LA-AA, UADx LA-2A and Relic RF-2A lie
+  almost on top of each other (20.1, 20.3 and 20.0 dB of reduction at 0 dBFS in). Analog Obsession
+  LALA bends less and keeps rising (14.3 dB). The right panel shows ASP LA-AA alone at three
+  settings.
+
+### How hard does LIMIT hold back loud sounds?
+
+![Output level against input level in LIMIT mode](images/2-limit-curves.png)
+
+As on the COMPRESS graph, but in LIMIT the lines go almost flat once they bend. Over a wide range,
+loud sounds come out at about the same level. At PEAK REDUCTION 60, the output stays between
+-19.5 and -17.8 dBFS while the input goes from -20 to +12 dBFS. At PEAK REDUCTION 80 the output
+creeps up again above 0 dBFS in. This is part of how the limiter behaves.
+
+In the left panel (all four at PEAK REDUCTION 60), ASP LA-AA and UADx LA-2A stay flat. Relic RF-2A
+keeps creeping up, by about 3 dB from -10 to +12 dBFS in. Analog Obsession LALA bends earlier and
+sits about 4 dB lower. At 0 dBFS in the reductions are 23.3, 23.1, 21.7 and 27.1 dB (in the order
+ASP, UADx, RF-2A, LALA).
+
+### How fast does the compression let go after a loud note stops?
+
+![Gain reduction after a loud note stops](images/3-release-over-time.png)
+
+The left panel shows the quick first part: about half of the gain reduction is gone after 100 ms.
+The right panel shows the slow tail, which takes several seconds to reach zero. In our test, 15.4 dB
+of gain reduction falls to 2.3 dB after 0.5 s, 1.1 dB after 1 s, 0.33 dB after 2 s and 0.02 dB after
+5 s. A short note and a long note give the same curve within 0.06 dB on all four plugins.
+
+The other three plugins, after a note that left 15.5 dB (UADx LA-2A), 15.6 dB (Relic RF-2A) and
+11.2 dB (Analog Obsession LALA) of reduction:
+
+| Plugin | Left after 0.5 s | Left after 2 s |
+|---|---|---|
+| ASP LA-AA 1.0.0 | 2.29 dB | 0.33 dB |
+| UADx LA-2A 1.0.13 | 2.33 dB | 0.55 dB |
+| Relic RF-2A 0.5.5 | 2.09 dB | 0.17 dB |
+| Analog Obsession LALA 3.1.0 | 9.06 dB | 2.68 dB |
+
+ASP LA-AA, UADx LA-2A and Relic RF-2A have a slow tail of a few seconds. Relic RF-2A drops faster
+at the start. Analog Obsession LALA has no slow tail: it falls at a steady rate of about 4.2 dB per
+second and is fully back after about 2.7 s.
+
+### How much distortion does it add as the input gets louder?
+
+![Distortion against input level](images/4-distortion.png)
+
+Higher means more distortion (THD, in percent). The dashed lines (no compression, PEAK REDUCTION 0)
+jump up in the shaded area, where the output starts to clip. With no compression, distortion passes
+1 % at -3 dBFS in. The solid lines (PEAK REDUCTION 60) stay near 1.5 %, because the compression
+keeps the output level down. So if you want clean sound on loud input, use some PEAK REDUCTION.
+If you want the clipping, set PEAK REDUCTION to 0 and drive the input.
+
+Where 1 % distortion is reached (100 Hz and 1 kHz give the same points):
+
+| Plugin | PEAK REDUCTION 0 | PEAK REDUCTION 60 (100 Hz) |
+|---|---|---|
+| ASP LA-AA 1.0.0 | -3 dBFS in | -22 dBFS in |
+| UADx LA-2A 1.0.13 | -3 dBFS in | -23 dBFS in |
+| Relic RF-2A 0.5.5 | -6 dBFS in | -20 dBFS in |
+| Analog Obsession LALA 3.1.0 | -1 dBFS in | -1 dBFS in |
+
+Analog Obsession LALA stays very clean until the input itself is loud.
+
+### Which overtones does it add to a bass note?
+
+![Added harmonics on a 100 Hz note](images/5-harmonics.png)
+
+Each bar is how far an overtone (a harmonic) sits below the 100 Hz note, so a shorter bar is
+quieter. The 3rd harmonic is the strongest overtone, about 37 dB below the note. The 2nd is about
+56 dB below, the 4th about 71 dB below and the 5th about 53 dB below. This is the gentle tube
+colour. These bars are for a -12 dBFS note at PEAK REDUCTION 60.
+
+The same note on the others, 2nd and 3rd harmonic below the note: UADx LA-2A -57 dBc and -37 dBc,
+Relic RF-2A -41 dBc and -32 dBc, Analog Obsession LALA -72 dBc and -75 dBc (ASP LA-AA -56 dBc and
+-37 dBc). The plugins compress this note by different amounts, and more compression gives more
+overtones.
+
+### Other numbers
 
 | What | Measured |
 |---|---|
@@ -539,17 +679,16 @@ describe the plugin, so you know what to expect.
 | Harmonics at 10 dB of reduction, PEAK REDUCTION 100 | second about -77 dBc, third about -54 dBc |
 | Side-chain at flat (Side-chain High 0) | 100 Hz causes about 1.6 dB more reduction than 1 kHz |
 
-- **No real hardware was measured.** The only hardware data we compared with is the limiter curve
-  printed in the original manual. Everything else is a measurement of the plugin alone, so these
-  numbers do not prove how close it is to any particular unit.
+- **No real hardware was measured.** Everything here is a measurement of the plugin alone, and of
+  three other software plugins next to it. The numbers do not show how close it is to any particular
+  unit.
 - Old hardware units differ from each other: their optical cells age and their tubes vary. A real
   unit can compress more or less than this plugin at the same knob settings.
 - The ratio of an optical compressor is not fixed: it changes with level and with the recent
   history of the signal. The ratios above are for steady tones and are a guide only.
-- The harmonics are the gentle tube colour: the third harmonic is the stronger one. Both grow as
-  you compress harder.
 - The meter readings follow the cell and are a guide, not an exact measurement (see
   [The meter](#the-meter)).
+- Graphs stop at +12 dBFS, the loudest level where the UADx LA-2A readings stay usable.
 - Method: steady sine tones, levels in dBFS at the plugin input, 1 kHz unless stated.
 
 More graphs are on the project's [GitHub page](https://github.com/cloudsp-audio/asp-la-aa).

@@ -2,11 +2,11 @@
 
 <AnalogPreset plugin="la-aa" version="1" name="Stem Soft Limit">
   <Notes></Notes>
-  <Param id="peak_reduction" value="70"/>
-  <Param id="gain" value="44"/>
+  <Param id="peak_reduction" value="48"/>
+  <Param id="gain" value="26"/>
   <Param id="mode" value="1"/>
   <Param id="sidechain_hf" value="6"/>
-  <Param id="x_trim_in" value="-8"/>
+  <Param id="x_trim_in" value="0"/>
   <Param id="x_trim_out" value="0"/>
   <Param id="x_mix" value="100"/>
   <State key="x_trim_link" value="0"/>

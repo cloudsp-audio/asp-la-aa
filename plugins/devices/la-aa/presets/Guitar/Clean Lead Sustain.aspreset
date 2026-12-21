@@ -2,11 +2,11 @@
 
 <AnalogPreset plugin="la-aa" version="1" name="Clean Lead Sustain">
   <Notes></Notes>
-  <Param id="peak_reduction" value="100"/>
-  <Param id="gain" value="74"/>
+  <Param id="peak_reduction" value="60"/>
+  <Param id="gain" value="43"/>
   <Param id="mode" value="1"/>
   <Param id="sidechain_hf" value="0"/>
-  <Param id="x_trim_in" value="-14"/>
+  <Param id="x_trim_in" value="0"/>
   <Param id="x_trim_out" value="0"/>
   <Param id="x_mix" value="100"/>
   <State key="x_trim_link" value="0"/>

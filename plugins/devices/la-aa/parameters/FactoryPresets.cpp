@@ -48,6 +48,10 @@ const char *const programOrder[] = {
     "Creative/Low-End Grit Smash.aspreset",
     "Creative/Tube Colour Only.aspreset",
     "Creative/Guitar Bloom Parallel.aspreset",
+    "Bass/Bass Hair.aspreset",
+    "Keys & Strings/Splatty Keys.aspreset",
+    "Vocals/Breathy Vocal.aspreset",
+    "Vocals/Overdriven Vocal.aspreset",
 };
 
 juce::MemoryBlock resourceNamed(const juce::String &fileName) {

@@ -13,8 +13,8 @@ class VuMeter final : public juce::Component {
     explicit VuMeter(const LevelerArt &art);
 
     // Moves the needle toward `deflection` by the time passed since the last call, and repaints
-    // only if it visibly moved. `averaged`: the reading already lags, as the output level does.
-    void follow(double deflection, bool averaged);
+    // only if it visibly moved. A target past the end stop is followed unseen.
+    void follow(double deflection);
     // Puts the needle there at once.
     void jumpTo(double deflection);
 
@@ -24,7 +24,7 @@ class VuMeter final : public juce::Component {
     void paint(juce::Graphics &graphics) override;
 
   private:
-    void advance(double target, double seconds, double frequency);
+    void advance(double target, double seconds);
     float needleDegrees() const;
     void repaintIfMoved();
 

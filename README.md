@@ -25,30 +25,39 @@ A tube optical leveling amplifier, as a free audio plugin (VST3 and CLAP).
 
 ## How it measures
 
-We measured ASP LA-AA in our own lab with steady test tones (1 kHz unless stated).
+We measured ASP LA-AA in our own lab at 48 kHz with steady test tones and single loud notes.
 
-**1. Input against output, COMPRESS and LIMIT**
+**1. How hard does COMPRESS squeeze loud sounds?**
 
-![Input against output, COMPRESS and LIMIT](plugins/devices/la-aa/manual/images/comparison-1-static-curves.png)
+![Output level against input level in COMPRESS mode](plugins/devices/la-aa/manual/images/1-compress-curves.png)
 
-**2. Release: gain reduction over time after the tone stops**
+**2. How hard does LIMIT hold back loud sounds?**
 
-![Release after the tone stops](plugins/devices/la-aa/manual/images/comparison-2-release.png)
+![Output level against input level in LIMIT mode](plugins/devices/la-aa/manual/images/2-limit-curves.png)
 
-**3. Gain reduction against frequency**
+**3. How fast does the compression let go after a loud note stops?**
 
-![Gain reduction against frequency](plugins/devices/la-aa/manual/images/comparison-3-sidechain-frequency.png)
+![Gain reduction after a loud note stops](plugins/devices/la-aa/manual/images/3-release-over-time.png)
+
+**4. How much distortion does it add as the input gets louder?**
+
+![Distortion against input level](plugins/devices/la-aa/manual/images/4-distortion.png)
+
+**5. Which overtones does it add to a bass note?**
+
+![Added harmonics on a 100 Hz note](plugins/devices/la-aa/manual/images/5-harmonics.png)
 
 How to read these honestly:
 
-- No real hardware was measured. The only hardware data we compared with is the limiter curve
-  printed in the original manual, so these graphs describe the plugin, not how close it is to any
-  particular unit.
-- Old hardware units differ from each other: their optical cells age and their tubes vary.
-- The ratio of an optical compressor is not fixed: it changes with level and with the recent
-  history of the signal. The curves are for steady tones and are a guide only.
+- The other plugins in the graphs are UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA 3.1.0. No real hardware was measured, so the graphs show how the plugins differ, not which one is closest to any real unit.
+- While developing ASP we used UADx LA-2A as our reference, so those two lying close is by design.
+- UADx LA-2A, Relic RF-2A and Analog Obsession LALA are trademarks of their respective owners. They are named only to say what was measured; their owners have not endorsed or reviewed this plugin.
+- Old hardware units also differ from each other.
+- The ratio of an optical compressor is not fixed: it changes with level and with the recent history of the signal. The curves are a guide only.
 
-Version: 1.0.0. User manual: [manual.md](plugins/devices/la-aa/manual/manual.md).
+Each graph is explained in the [user manual](plugins/devices/la-aa/manual/manual.md#10-how-it-measures).
+
+Version: 1.1.0. User manual: [manual.md](plugins/devices/la-aa/manual/manual.md).
 
 ## Formats and platforms
 

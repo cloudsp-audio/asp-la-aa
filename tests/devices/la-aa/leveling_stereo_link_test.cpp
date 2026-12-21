@@ -1,5 +1,6 @@
-// Two linked channels (plan task la-aa-S1-S2-T15, spec §4 P5). The link ties the same side-chain
-// node of two units together, so the mean of both voltages drives both cells.
+// Two linked channels (plan task la-aa-S1-S2-T15, spec §4 P5). Each channel has its own
+// side-chain and the louder one drives both cells: in the reference plugin a quieter or silent
+// other side changes the reduction of the loud one by 0 dB.
 //
 // The reduction is read from an equal quiet tone on both channels in the gaps of the programme. A
 // cell conducts a little more at a higher voltage, so during the programme two channels of
@@ -178,12 +179,12 @@ TEST_CASE("la_aa_stereo_link: both channels get the same reduction", "[gate]") {
     }
 }
 
-TEST_CASE("la_aa_stereo_link: the mean of both channels drives the cells", "[gate]") {
+TEST_CASE("la_aa_stereo_link: the louder channel drives the cells", "[gate]") {
     for (const double right : {1.0, dbToGain(-12.0), 0.0}) {
         const GapReductions stereo =
             measureGaps({phrased(tone(), 1.0), phrased(tone(), right)}, true);
-        const Channel mean = phrased(tone(), 0.5 * (1.0 + right));
-        const GapReductions mono = measureGaps({mean, mean}, true);
+        const Channel louder = phrased(tone(), 1.0);
+        const GapReductions mono = measureGaps({louder, louder}, true);
         for (std::size_t i = 0; i < stereo.db[0].size(); ++i) {
             INFO("right at " << right << " of left, gap " << i);
             CHECK_THAT(stereo.db[0][i], WithinAbs(mono.db[0][i], kStaticDb));
@@ -199,14 +200,14 @@ TEST_CASE("la_aa_stereo_link: two identical channels equal mono", "[gate]") {
     CHECK(stereo[1] == mono);
 }
 
-TEST_CASE("la_aa_stereo_link: opposite polarity at equal level cancels the drive", "[gate]") {
+TEST_CASE("la_aa_stereo_link: opposite polarity at equal level keeps the drive", "[gate]") {
     const GapReductions same = measureGaps({phrased(tone(), 1.0), phrased(tone(), 1.0)}, true);
     const GapReductions opposite = measureGaps({phrased(tone(), 1.0), phrased(tone(), -1.0)}, true);
     for (std::size_t i = 0; i < same.db[0].size(); ++i) {
         INFO("gap " << i << ": " << same.db[0][i] << " dB with equal polarity");
         CHECK(same.db[0][i] > 3.0);
-        CHECK_THAT(opposite.db[0][i], WithinAbs(0.0, 0.1));
-        CHECK_THAT(opposite.db[1][i], WithinAbs(0.0, 0.1));
+        CHECK_THAT(opposite.db[0][i], WithinAbs(same.db[0][i], 0.1));
+        CHECK_THAT(opposite.db[1][i], WithinAbs(same.db[1][i], 0.1));
     }
 }
 

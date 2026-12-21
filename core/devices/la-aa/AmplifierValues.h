@@ -1,5 +1,9 @@
 #pragma once
 
+#include "devices/la-aa/LevelingAmpValues.h"
+
+#include <array>
+
 // Circuit values of the line amplifier (spec §4 S3, S4, S5; variant V2), in the same form as
 // LevelingAmpValues.h: the tag in brackets is the source in the spec's list. Two more status words
 // here: MEASURED (on a real part, by the source) and CALCULATED (worked out in prepare()). Idle
@@ -82,8 +86,30 @@ constexpr double midBandLoadOhms(double terminalOhms) noexcept {
            outputTurnsRatio * outputTurnsRatio * (outputSecondaryOhms + terminalOhms);
 }
 
-// GAIN taper, (base^(dial / 100) - 1) / (base - 1): 3.5 % at mid-rotation. FITTED to the gain of
-// one real unit at GAIN 23 [DATA-2]; the law between the points is ASSUMED.
-inline constexpr double gainTaperBase = 756.0;
+// Limiter in front of the amplifier, not a part of the circuit. FITTED to the same software model's
+// level, distortion and slow swing after loud bursts. Volts at the GAIN wiper: clean up to
+// startVolts, never above topVolts.
+struct LimiterSide {
+    double startVolts;
+    double topVolts;
+};
+inline constexpr LimiterSide limiterAboveZero{0.19731, 0.28317};
+inline constexpr LimiterSide limiterBelowZero{0.16260, 0.30875};
+// FITTED with it: gain into the amplifier, divided out again at the load.
+inline constexpr double amplifierDrive = 0.87;
+
+// GAIN taper, straight lines between the points: share of the track below the wiper. FITTED to the
+// 1 kHz gain of another software model of this unit, which does not reach the top of the track.
+inline constexpr std::array<values::TaperPoint, 11> gainTaper{{{0.0, 0.0},
+                                                               {10.0, 0.00209},
+                                                               {20.0, 0.0068},
+                                                               {30.0, 0.01329},
+                                                               {40.0, 0.02524},
+                                                               {50.0, 0.0375},
+                                                               {60.0, 0.05899},
+                                                               {70.0, 0.12497},
+                                                               {80.0, 0.26394},
+                                                               {90.0, 0.47},
+                                                               {100.0, 0.5429}}};
 
 } // namespace analog::la_aa::amplifier_values

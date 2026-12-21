@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace analog::la_aa {
@@ -22,7 +23,6 @@ struct AmplifierSmallSignal {
     double firstStageOhms;  // source resistance into C1
     double secondStageGain; // grid to plate, magnitude
     double outputOhms;      // at the output node, with the load on
-    double firstPlateGain;  // first plate volts per first grid volt, signed
 };
 
 struct CurvePoint {
@@ -30,11 +30,10 @@ struct CurvePoint {
     double slope;
 };
 
-// The curve with C2 charged by c2ShiftVolts more than at idle, and the grid currents that move the
-// bias: they charge C1 and C2 during loud signals.
+// The curve with C2 charged by c2ShiftVolts more than at idle, and the current that moves the bias:
+// it charges C2 during loud signals.
 struct ShiftedCurvePoint {
     CurvePoint output;
-    double secondGridAmps; // grid current of the second stage, minus idle; charges C1
     double c2Amps; // into C2 from the upper output grid (its grid current and R15), minus idle
 };
 
@@ -60,7 +59,7 @@ static_assert(centreStepVolts * centreStepsPerVolt == 1.0 &&
 // grid to the output node with the feedback loop open. Both are deviations from idle. prepare()
 // solves the circuit itself, so the curve holds at mid-band: the coupling capacitors, the rail and
 // the feedback node stay at their idle voltages. The charge of C2 is the curve's second input, so
-// the bias shift of the output pair is in it; OutputAmplifier moves C1 and C2 with the currents.
+// the bias shift of the output pair is in it; OutputAmplifier moves C2 with the current.
 class AmplifierCurve {
   public:
     // Where a grid voltage lies on every curve: the left node of its interval, or an end node.
@@ -72,9 +71,8 @@ class AmplifierCurve {
         bool atEnd;
     };
 
-    // The grid currents' change per grid volt, from the same interval and blend as at().
+    // The current's change per grid volt, from the same interval and blend as at().
     struct CurrentRates {
-        double secondGridAmps;
         double c2Amps;
     };
 
@@ -85,7 +83,7 @@ class AmplifierCurve {
     };
 
     // r22Ohms in [20e3, 100e3], loadOhms in [600, 100e3]. Never on the audio thread: takes
-    // milliseconds and allocates about 1.1 MB, unless another curve in the process already holds
+    // milliseconds and allocates about 0.8 MB, unless another curve in the process already holds
     // these values, which it then shares. Thread-safe. False if a value is outside its range, the
     // memory is missing or the circuit could not be solved: the curve must not be used then.
     [[nodiscard]] bool prepare(double r22Ohms,
@@ -110,6 +108,12 @@ class AmplifierCurve {
     static constexpr double c2ShiftStepVolts = 4.0;
     static constexpr std::size_t c2ShiftCount = 9;
 
+    static constexpr std::size_t pointCount = c2ShiftCount * curve_grid::pointsPerCurve;
+
+    // The solved points, one curve after the other. Empty before prepare().
+    [[nodiscard]] std::span<const ShiftedCurvePoint> points() const noexcept {
+        return {points_, points_ != nullptr ? pointCount : 0};
+    }
     [[nodiscard]] const AmplifierIdle &idle() const noexcept { return idle_; }
     [[nodiscard]] const AmplifierSmallSignal &smallSignal() const noexcept { return smallSignal_; }
 
@@ -123,14 +127,12 @@ class AmplifierCurve {
                                                    const GridSpot &spot) noexcept;
 
     // The Hermite terms of the interval right of a point, made with between()'s operations, so a
-    // read gives the same bits from a plain polynomial. One cache line each.
-    struct alignas(64) IntervalTerms {
+    // read gives the same bits from a plain polynomial.
+    struct IntervalTerms {
         double volts;
         double leftRise;
         double square;
         double cube;
-        double secondGridAmps;
-        double secondGridAmpsRise;
         double c2Amps;
         double c2AmpsRise;
     };
@@ -204,7 +206,6 @@ inline ShiftedCurvePoint AmplifierCurve::pointAt(const ShiftedCurvePoint *curve,
     const ShiftedCurvePoint &right = curve[spot.offset + 1];
     const double fraction = spot.fraction;
     return {between(left.output, right.output, spot),
-            left.secondGridAmps + fraction * (right.secondGridAmps - left.secondGridAmps),
             left.c2Amps + fraction * (right.c2Amps - left.c2Amps)};
 }
 
@@ -215,7 +216,6 @@ inline ShiftedCurvePoint AmplifierCurve::termsAt(const IntervalTerms &terms,
                  fraction * (terms.leftRise + fraction * (terms.square + fraction * terms.cube)),
              (terms.leftRise + fraction * (2.0 * terms.square + fraction * 3.0 * terms.cube)) *
                  spot.stepsPerVolt},
-            terms.secondGridAmps + fraction * terms.secondGridAmpsRise,
             terms.c2Amps + fraction * terms.c2AmpsRise};
 }
 
@@ -248,19 +248,17 @@ inline ShiftedCurvePoint AmplifierCurve::at(const Slice &slice,
     const ShiftedCurvePoint high = spot.atEnd ? points_[upper] : termsAt(terms_[upper], spot);
     const auto mix = [&slice](double a, double b) { return a + slice.fraction * (b - a); };
     return {{mix(low.output.volts, high.output.volts), mix(low.output.slope, high.output.slope)},
-            mix(low.secondGridAmps, high.secondGridAmps),
             mix(low.c2Amps, high.c2Amps)};
 }
 
 inline AmplifierCurve::CurrentRates AmplifierCurve::ratesAt(const Slice &slice,
                                                             const GridSpot &spot) const noexcept {
     if (spot.atEnd)
-        return {0.0, 0.0};
+        return {0.0};
     const IntervalTerms &low = terms_[slice.first + spot.offset];
     const IntervalTerms &high = terms_[slice.first + spot.offset + curve_grid::pointsPerCurve];
     const auto mix = [&slice](double a, double b) { return a + slice.fraction * (b - a); };
-    return {mix(low.secondGridAmpsRise, high.secondGridAmpsRise) * spot.stepsPerVolt,
-            mix(low.c2AmpsRise, high.c2AmpsRise) * spot.stepsPerVolt};
+    return {mix(low.c2AmpsRise, high.c2AmpsRise) * spot.stepsPerVolt};
 }
 
 } // namespace analog::la_aa

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg width="100%" height="100%" viewBox="0 0 2000 552" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;">
-    <g>
+    <g id="backplate">
         <use id="metal" xlink:href="#_Image1" x="0" y="0" width="2001px" height="552px"/>
         <g id="meterBorder" transform="matrix(1.001848,0,0,1.003414,-2.389739,-0.609504)">
             <path d="M1202.257,345.519L798.824,345.519L798.824,118.117L1202.257,118.117L1202.257,345.519ZM1168.231,152.09L832.851,152.09L832.851,311.546L1168.231,311.546L1168.231,152.09Z" style="fill:rgb(22,25,28);"/>
@@ -85,7 +85,7 @@
                 <rect x="1251.455" y="1178.207" width="4.804" height="19.411" style="fill:rgb(152,152,152);"/>
             </g>
         </g>
-        <g id="screw7" affinity:id="screw6" transform="matrix(4.045985,0.45788,-0.457978,4.04685,-2317.509801,-605.912243)">
+        <g id="screw61" affinity:id="screw6" transform="matrix(4.045985,0.45788,-0.457978,4.04685,-2317.509801,-605.912243)">
             <g id="svg_116" affinity:id="svg_11" transform="matrix(0.996128,-0.0879,0.087919,0.995915,2.926781,159.141488)">
                 <circle cx="1809.645" cy="43.946" r="13.303" style="fill:rgb(98,98,98);"/>
             </g>
@@ -96,7 +96,7 @@
                 <rect x="1251.455" y="1178.207" width="4.804" height="19.411" style="fill:rgb(152,152,152);"/>
             </g>
         </g>
-        <g id="screwSidechainHole" transform="matrix(5.353307,0,0,5.333759,-370.402818,-446.721924)">
+        <g id="bigScrew" transform="matrix(5.353307,0,0,5.333759,-370.402818,-446.721924)">
             <g id="svg_29" transform="matrix(0.999933,-0.011549,0.011549,0.999933,-4.2846,3.646607)">
                 <path d="M313.588,344.222L338.332,358.508L338.332,387.079L313.588,401.364L288.845,387.079L288.845,358.508L313.588,344.222Z" style="fill:rgb(98,98,98);fill-rule:nonzero;"/>
             </g>
@@ -108,8 +108,8 @@
     </g>
     <g id="texts">
         <g id="metrics">
-            <g id="numwheel1">
-                <g id="numwheel11" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
+            <g id="numberwheel1">
+                <g id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
                     <g transform="matrix(-1.681698,-0.970929,0.970929,-1.681698,574.569951,646.423191)">
                         <text x="75.918px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:12.874px;">0</text>
                     </g>
@@ -144,14 +144,14 @@
                         <text x="68.783px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:12.874px;">100</text>
                     </g>
                 </g>
-                <g id="numwheel12" transform="matrix(-0.5,-0.866025,0.866025,-0.5,841.234533,982.4187)">
+                <g id="lines" transform="matrix(-0.5,-0.866025,0.866025,-0.5,841.234533,982.4187)">
                     <g transform="matrix(-0.5,0.866025,-0.866025,-0.5,1271.416818,-237.321126)">
                         <use xlink:href="#_Image3" x="500.402" y="232.346" width="167px" height="157px"/>
                     </g>
                 </g>
             </g>
-            <g id="numwheel2" transform="matrix(1,0,0,1,831.982063,0)">
-                <g id="numwheel21" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
+            <g id="numberwheel2" transform="matrix(1,0,0,1,831.982063,0)">
+                <g id="numbers1" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
                     <g transform="matrix(-1.681698,-0.970929,0.970929,-1.681698,574.569951,646.423191)">
                         <text x="75.918px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:12.874px;">0</text>
                     </g>
@@ -186,14 +186,14 @@
                         <text x="68.783px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:12.874px;">100</text>
                     </g>
                 </g>
-                <g id="numwheel22" affinity:id="lines" transform="matrix(-0.5,-0.866025,0.866025,-0.5,841.234533,982.4187)">
+                <g id="lines1" affinity:id="lines" transform="matrix(-0.5,-0.866025,0.866025,-0.5,841.234533,982.4187)">
                     <g transform="matrix(-0.5,0.866025,-0.866025,-0.5,1687.407849,-957.838728)">
                         <use xlink:href="#_Image3" x="1332.384" y="232.346" width="167px" height="157px"/>
                     </g>
                 </g>
             </g>
-            <g id="numwheel3" transform="matrix(1,0,0,1,1113.982063,-119.783745)">
-                <g id="numwheel31" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
+            <g id="numberwheel3" transform="matrix(1,0,0,1,1113.982063,-119.783745)">
+                <g id="numbers2" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
                     <g transform="matrix(1.941857,0,0,1.941857,429.460947,-13.83258)">
                         <text x="43.136px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:8.583px;">GAIN REDUCTION</text>
                     </g>
@@ -205,8 +205,8 @@
                     </g>
                 </g>
             </g>
-            <g id="numwheel4" transform="matrix(1,0,0,1,-365.791385,133.329784)">
-                <g id="numwheel41" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
+            <g id="numberwheel4" transform="matrix(1,0,0,1,-365.791385,133.329784)">
+                <g id="numbers3" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
                     <g transform="matrix(1.941857,0,0,1.941857,429.460947,-12.685026)">
                         <text x="69.792px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:8.583px;">LIMIT</text>
                     </g>
@@ -215,8 +215,8 @@
                     </g>
                 </g>
             </g>
-            <g id="numwheel5" transform="matrix(1,0,0,1,1116.235786,133.329784)">
-                <g id="numwheel51" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
+            <g id="numberwheel5" transform="matrix(1,0,0,1,1116.235786,133.329784)">
+                <g id="numbers4" affinity:id="numbers" transform="matrix(1,0,0,1,-1.960325,-1.960325)">
                     <g transform="matrix(1.941857,0,0,1.941857,429.460947,-12.685026)">
                         <text x="72.581px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:8.583px;">ON</text>
                     </g>
@@ -239,7 +239,7 @@
             <g transform="matrix(1.941857,0,0,1.941857,439.390542,-79.788124)">
                 <text x="38.264px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:8.583px;">LEVELING AMPLIFIER</text>
             </g>
-            <g transform="matrix(1.941857,0,0,1.941857,439.390542,-47.788124)">
+            <g transform="matrix(1.941857,0,0,1.941857,439.390542,-54.788124)">
                 <text x="47.84px" y="104.938px" style="font-family:'CenturyGothic', 'Century Gothic', sans-serif;font-size:8.583px;">MODEL LA - AA</text>
             </g>
             <g id="line2" transform="matrix(1,0,0,1,3,3)">
@@ -253,6 +253,9 @@
             </g>
             <g transform="matrix(1.363491,0,0,1.363491,-36.002326,20.372677)">
                 <text x="190.342px" y="101.971px" style="font-family:'CenturyGothic-Italic', 'Century Gothic', sans-serif;font-style:italic;font-size:9.168px;fill:rgb(216,0,83);">S  O  U  N  D    P  R  O  C  E  S  S  O  R  S</text>
+            </g>
+            <g transform="matrix(1,0,0,1,274.897987,-247.134866)">
+                <text x="235.516px" y="418.474px" style="font-family:'RageItalic', 'Rage Italic', cursive;font-size:16.667px;">Analog Simulation Project</text>
             </g>
         </g>
         <g transform="matrix(0.191444,0,0,0.191444,1072.834354,76.353452)">

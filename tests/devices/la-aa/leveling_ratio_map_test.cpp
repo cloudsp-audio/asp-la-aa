@@ -1,7 +1,7 @@
-// Static behavior (plan task la-aa-S1-S2-T13): a gate on the factory limiter curve and a trend on
-// the local ratio of a measured reissue unit. The sources disagree at deep reduction; they are
-// checked separately and never averaged.
+// Static behavior (plan task la-aa-S1-S2-T13): a gate on the static curves of the
+// reference plugin and a trend on the local ratio of a measured reissue unit.
 #include "devices/la-aa/BehaviourMap.h"
+#include "devices/la-aa/ReferencePluginTargets.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -21,24 +21,34 @@ constexpr double kRate = 48000.0;
 
 } // namespace
 
-TEST_CASE("la_aa_ratio_map: factory limiter curve, LIMIT", "[gate]") {
-    // dsp-metrics "Static transfer curve": +/-0.5 dB (target 0.2 dB). The curve's reading error of
-    // +/-0.3 dB is inside it and not added. Its frequency is not stated (1 kHz used) and its PEAK
-    // REDUCTION is assumed fully up.
-    std::vector<double> inputDbm;
-    for (const LevelPoint &point : kFactoryLimiter)
-        inputDbm.push_back(point.inputDbm);
-    const std::vector<double> reduction = staircaseReductionDb(
-        {.peakReduction = kFactoryDial, .limit = true}, kRate, kToneHz, peaksForDbm(inputDbm), 6.0);
+// The same staircase as the measurement: 0.8 s per step of 2 dB from -46 dBFS, read over 0.2 s.
+// dsp-metrics "Static transfer curve": +/-0.5 dB (target 0.2 dB).
+TEST_CASE("la_aa_ratio_map: static curves of the reference plugin", "[gate]") {
+    const std::vector<double> inputDb = levelRange(-46.0, 0.0, 2.0);
+    std::vector<double> peaks;
+    for (const double level : inputDb)
+        peaks.push_back(dbToGain(level));
     int targetMissed = 0;
-    for (std::size_t i = 0; i < inputDbm.size(); ++i) {
-        const double outputDbm = inputDbm[i] + 30.0 - reduction[i];
-        INFO(inputDbm[i] << " dBm in, " << reduction[i] << " dB of reduction");
-        CHECK_THAT(outputDbm, WithinAbs(kFactoryLimiter[i].outputDbm, 0.5));
-        targetMissed += std::abs(outputDbm - kFactoryLimiter[i].outputDbm) > 0.2 ? 1 : 0;
+    std::vector<double> reduction;
+    const reference_plugin::StaticTarget *previous = nullptr;
+    for (const auto &target : reference_plugin::kStatic) {
+        if (previous == nullptr || previous->peakReduction != target.peakReduction ||
+            previous->limit != target.limit)
+            reduction = staircaseReductionDb({.peakReduction = target.peakReduction,
+                                              .limit = target.limit,
+                                              .line = LevelingAmpConfig{}},
+                                             kRate, kToneHz, peaks, 0.8);
+        previous = &target;
+        const double measured =
+            reduction[static_cast<std::size_t>(std::lround((target.inputDb + 46.0) / 2.0))];
+        INFO("PEAK REDUCTION " << target.peakReduction << ", limit " << target.limit << ", "
+                               << target.inputDb << " dBFS");
+        CHECK_THAT(measured, WithinAbs(target.reductionDb, 0.5));
+        targetMissed += std::abs(measured - target.reductionDb) > 0.2 ? 1 : 0;
     }
     if (targetMissed > 0)
-        WARN(targetMissed << " of " << inputDbm.size() << " points miss the 0.2 dB target");
+        WARN(targetMissed << " of " << std::size(reference_plugin::kStatic)
+                          << " points miss the 0.2 dB target");
 }
 
 TEST_CASE("la_aa_ratio_map: in COMPRESS the local ratio rises to a peak, then falls", "[trend]") {

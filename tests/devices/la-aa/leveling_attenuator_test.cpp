@@ -142,16 +142,13 @@ TEST_CASE("la_aa_attenuator: input transformer response", "[sanity]") {
 }
 
 // Kirchhoff's current law at the tap and the cell from the returned voltages alone (plan task
-// la-aa-S1-S2-T11). The cell current is G0 v (1 + a (sqrt(1 + (v / 0.68 V)^2) - 1)), fitted to the
-// odd harmonics of one real unit [PAPER-10]. `a` may be refitted, so it is read back from the
-// device at the loudest sample and has to fit every other sample. Its range, 0.5 to 2.5 times the
-// fitted 0.046, covers six measured units at 1 kHz [PAPER-12, scaled].
+// la-aa-S1-S2-T11). The cell node feeds GAIN as v - even * share * |v|, share = the cell's part of
+// the node's conductance; the tap keeps the plain solution, so v follows from the tap and R7.
+// `even` may be refitted, so it is read back from the device at the loudest sample and has to fit
+// every other sample. Its range is 0.5 to 2.5 times the fitted 0.004; la_aa_harmonics_map checks
+// the second harmonic it makes against the reference plugin.
 TEST_CASE("la_aa_attenuator: the solved voltages satisfy the circuit up to 39 V", "[sanity]") {
     constexpr double loudVolts = 9.76; // above a full-scale sine of the device
-    constexpr double bendVolts = 0.68;
-    const auto bendOf = [](double cellVolts) {
-        return std::hypot(1.0, cellVolts / bendVolts) - 1.0;
-    };
     for (const double r7Ohms : {kCompress, kLimit})
         for (const double cellOhms : {100e3, 30e3, 3.35e3, 300.0})
             for (const double levelDb : {-20.0, 0.0, 12.0}) {
@@ -160,26 +157,33 @@ TEST_CASE("la_aa_attenuator: the solved voltages satisfy the circuit up to 39 V"
                 const std::vector<AttenuatorVolts> volts =
                     run(48000.0, 600.0, 1000.0, loudVolts * dbToGain(levelDb), 1.0 / cellOhms,
                         r7Ohms, 0.1);
+                const auto nodeVolts = [&](const AttenuatorVolts &v) {
+                    return v.tap - r7Ohms * seriesAmps(v);
+                };
+                const double feedOhms = r7Ohms + kR6 * kR2 / (kR6 + kR2);
+                const double share =
+                    (1.0 / cellOhms) / (1.0 / cellOhms + 1.0 / kR1 + 1.0 / feedOhms);
                 const AttenuatorVolts loudest =
                     *std::max_element(volts.begin(), volts.end(), [](const auto &a, const auto &b) {
                         return std::abs(a.cell) < std::abs(b.cell);
                     });
-                const double excess =
-                    (seriesAmps(loudest) - loudest.cell / kR1) * cellOhms / loudest.cell - 1.0;
-                const double impliedBend = excess / bendOf(loudest.cell);
-                INFO("bend amount read back from the device: " << impliedBend);
-                CHECK(impliedBend > 0.5 * 0.046);
-                CHECK(impliedBend < 2.5 * 0.046);
+                const double loudestNode = nodeVolts(loudest);
+                const double even = (loudestNode - loudest.cell) / (share * std::abs(loudestNode));
+                INFO("even-order amount read back from the device: " << even);
+                CHECK(even > 0.5 * 0.004);
+                CHECK(even < 2.5 * 0.004);
 
                 double worstAmps = 0.0;
+                double worstVolts = 0.0;
                 for (const AttenuatorVolts &v : volts) {
-                    const double cellAmps =
-                        v.cell / cellOhms * (1.0 + impliedBend * bendOf(v.cell));
-                    const double atCell = seriesAmps(v) - v.cell / kR1 - cellAmps;
-                    const double acrossR7 = (v.tap - v.cell - r7Ohms * seriesAmps(v)) / kR6;
-                    worstAmps = std::max({worstAmps, std::abs(atCell), std::abs(acrossR7)});
+                    const double node = nodeVolts(v);
+                    const double atCell = seriesAmps(v) - node / kR1 - node / cellOhms;
+                    worstAmps = std::max(worstAmps, std::abs(atCell));
+                    const double fed = node - even * share * std::abs(node);
+                    worstVolts = std::max(worstVolts, std::abs(v.cell - fed));
                 }
                 // -80 dB: far below the cell's own harmonics.
                 CHECK(worstAmps <= 1e-4 * std::abs(seriesAmps(loudest)));
+                CHECK(worstVolts <= 1e-4 * std::abs(loudestNode));
             }
 }

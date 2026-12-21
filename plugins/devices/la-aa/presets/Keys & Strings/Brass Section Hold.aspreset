@@ -2,12 +2,12 @@
 
 <AnalogPreset plugin="la-aa" version="1" name="Brass Section Hold">
   <Notes></Notes>
-  <Param id="peak_reduction" value="70"/>
-  <Param id="gain" value="53"/>
+  <Param id="peak_reduction" value="47"/>
+  <Param id="gain" value="44"/>
   <Param id="mode" value="0"/>
-  <Param id="sidechain_hf" value="0"/>
-  <Param id="x_trim_in" value="-8"/>
-  <Param id="x_trim_out" value="0"/>
+  <Param id="sidechain_hf" value="4"/>
+  <Param id="x_trim_in" value="4"/>
+  <Param id="x_trim_out" value="-11.5"/>
   <Param id="x_mix" value="100"/>
   <State key="x_trim_link" value="0"/>
 </AnalogPreset>

@@ -11,35 +11,8 @@ namespace analog::la_aa {
 
 namespace {
 
-enum Node : std::size_t { cathode, plate, afterC9, nodeS };
-
-constexpr double v3GridSiemens = values::v3AmplificationFactor / values::v3PlateOhms;
 constexpr double v4SourceOhms =
     values::r34Ohms * values::v4PlateOhms / (values::r34Ohms + values::v4PlateOhms);
-
-// V4 plate voltage against ground on the R34 load line, cathode and screen held at idle. The plate
-// current rises with the plate voltage and the load line falls, so bisection finds the crossing.
-double loadLinePlateVolts(double gridVolts) noexcept {
-    const double screenVolts = values::v4ScreenVolts - values::v4CathodeVolts;
-    const double sharpness = values::v4KneeSharpness;
-    const double drive =
-        screenVolts / sharpness *
-        std::log1p(std::exp(sharpness * (1.0 / values::v4AmplificationFactor +
-                                         (gridVolts - values::v4CathodeVolts) / screenVolts)));
-    const double amps = 2.0 * std::pow(drive, values::v4Exponent) / values::v4CurrentDivisor;
-
-    double low = values::v4CathodeVolts;
-    double high = values::supplyVolts;
-    constexpr int halvings = 50;
-    for (int i = 0; i < halvings; ++i) {
-        const double middle = 0.5 * (low + high);
-        const double plateAmps =
-            amps * std::atan((middle - values::v4CathodeVolts) / values::v4PlateKneeVolts);
-        const double loadAmps = (values::supplyVolts - middle) / values::r34Ohms;
-        (plateAmps < loadAmps ? low : high) = middle;
-    }
-    return 0.5 * (low + high);
-}
 
 } // namespace
 
@@ -58,7 +31,7 @@ void SideChainDrive::prepare(double sampleRate) noexcept {
 }
 
 // C11 feeds the panel capacitance, with R8 across it. V4's source resistance and R8 are far apart,
-// so the circuit splits into a low pass near 8 kHz and a high pass near 6 Hz. The low pass has the
+// so the circuit splits into a low pass near 9 kHz and a high pass near 29 Hz. The low pass has the
 // circuit's gain at 0 Hz and at half the sample rate; the trapezoidal rule would give 0 there and
 // take light away from the treble.
 void SideChainDrive::preparePanel(double samplePeriod) noexcept {
@@ -73,16 +46,6 @@ void SideChainDrive::preparePanel(double samplePeriod) noexcept {
     lowPassOld_ = 0.5 * dividerGain * (1.0 - lowPassPole_ - topGain);
     const double highPassStep = std::tan(0.5 * samplePeriod / (values::r8Ohms * bothFarads));
     highPassShare_ = highPassStep / (1.0 + highPassStep);
-}
-
-double SideChainDrive::panelVolts(State &state, double plateVolts) const noexcept {
-    state.lowPassVolts = lowPassNew_ * plateVolts + lowPassOld_ * state.plateVolts +
-                         lowPassPole_ * state.lowPassVolts;
-    state.plateVolts = plateVolts;
-    const double rise = highPassShare_ * (state.lowPassVolts - state.slowVolts);
-    const double slow = state.slowVolts + rise;
-    state.slowVolts = slow + rise;
-    return state.lowPassVolts - slow;
 }
 
 // Nodal equations of the V3 stage with every triode current written as
@@ -107,60 +70,6 @@ void SideChainDrive::setHfSidechainOhms(double r37Ohms) noexcept {
     // Never singular: every node has a resistive path to ground and the triode's feedback through
     // its cathode is negative.
     [[maybe_unused]] const bool inverted = analog::math::invert(siemens, nodeOhms_);
-}
-
-const SideChainDrive::V4Table &SideChainDrive::sharedV4Table() noexcept {
-    static const V4Table table = buildV4Table();
-    return table;
-}
-
-// Plate voltage as a deviation from idle. Idle sits exactly on an entry, so 0 V in gives 0 V out.
-SideChainDrive::V4Table SideChainDrive::buildV4Table() noexcept {
-    V4Table table{};
-    const double idleVolts = loadLinePlateVolts(0.0);
-    for (std::size_t i = 0; i < table.size(); ++i) {
-        const double gridVolts =
-            static_cast<double>(i) / tableStepsPerVolt - static_cast<double>(tableHalfRangeVolts);
-        table[i] = loadLinePlateVolts(gridVolts) - idleVolts;
-    }
-    return table;
-}
-
-double SideChainDrive::v4PlateVolts(double gridVolts) const noexcept {
-    const V4Table &table = *v4Table_;
-    const double position = (gridVolts + tableHalfRangeVolts) * tableStepsPerVolt;
-    if (!(position > 0.0)) // also catches NaN, which must not become an index
-        return table.front();
-    if (position >= static_cast<double>(tableIntervals))
-        return table.back();
-    const auto index = static_cast<std::size_t>(position);
-    const double fraction = position - static_cast<double>(index);
-    return table[index] + fraction * (table[index + 1] - table[index]);
-}
-
-double SideChainDrive::processSample(State &state, double wiperVolts,
-                                     double r3Share) const noexcept {
-    const auto historyAmps = [](const analog::network::SeriesRlcCompanion &branch,
-                                const analog::network::SeriesRlcState &branchState) {
-        return branch.conductance * analog::network::historyVolts(branch, branchState);
-    };
-    const double gridAmps = v3GridSiemens * wiperVolts;
-    const double c9Amps = historyAmps(c9_, state.c9);
-    const double c12Amps = historyAmps(c12_, state.c12);
-    const std::array<double, 4> amps{gridAmps + historyAmps(c8_, state.c8), c9Amps - gridAmps,
-                                     c12Amps - c9Amps,
-                                     historyAmps(bassLift_, state.bassLift) - c12Amps};
-    std::array<double, 4> volts{};
-    for (std::size_t row = 0; row < volts.size(); ++row)
-        for (std::size_t column = 0; column < amps.size(); ++column)
-            volts[row] += nodeOhms_[row][column] * amps[column];
-
-    analog::network::advance(c8_, state.c8, volts[cathode]);
-    analog::network::advance(c9_, state.c9, volts[plate] - volts[afterC9]);
-    analog::network::advance(c12_, state.c12, volts[afterC9] - volts[nodeS]);
-    analog::network::advance(bassLift_, state.bassLift, volts[nodeS]);
-
-    return panelVolts(state, v4PlateVolts(r3Share * volts[nodeS]));
 }
 
 } // namespace analog::la_aa

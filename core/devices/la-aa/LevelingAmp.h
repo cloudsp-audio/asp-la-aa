@@ -26,19 +26,19 @@ struct LevelingAmpConfig {
     double loadOhms = amplifier_values::loadOhms; // [600, 100000], behind the output
     double r22Ohms = amplifier_values::r22Ohms;   // [20000, 100000], sets the amplifier's feedback
     double c4Farads = amplifier_values::c4Farads; // [50e-12, 380e-12], a trimmer for the treble
-    bool stereoLink = true;                       // one side-chain for both channels, spec §4 P5
+    bool stereoLink = true;                       // one cell for both channels, spec §4 P5
 };
 
 // Optical leveling amplifier, spec §2: S1 and S2 (InputAttenuator), the side-chain P1
 // (SideChainDrive), the cell that closes the loop (OptoCell), then GAIN and S3 to S5
-// (OutputAmplifier). Linked channels share one side-chain and one cell, so their reduction is
-// always equal; without the link every channel has its own.
+// (OutputAmplifier). Every channel has its own side-chain. Linked channels share one cell, driven
+// by the louder side, so their reduction is always equal; without the link each has its own cell.
 class LevelingAmp final : public analog::DeviceProcessor {
   public:
     // Throws std::invalid_argument if the config is out of range.
     explicit LevelingAmp(const LevelingAmpConfig &config = {});
 
-    // sampleRate 44100..3072000, maxBlockSize >= 1, numChannels 1..2. Throws std::runtime_error if
+    // sampleRate 44100..12288000, maxBlockSize >= 1, numChannels 1..2. Throws std::runtime_error if
     // the amplifier cannot be prepared, as with a sampleRate outside the range.
     void prepare(double sampleRate, int maxBlockSize, int numChannels) override;
     void reset() noexcept override;
@@ -61,12 +61,9 @@ class LevelingAmp final : public analog::DeviceProcessor {
 
     struct ChannelState {
         InputAttenuator::State attenuator;
-        OutputAmplifier::State amplifier;
-    };
-
-    struct SideChainState {
         SideChainDrive::State drive;
-        OptoCell::State cell;
+        OutputAmplifier::State amplifier;
+        bool operator==(const ChannelState &) const = default;
     };
 
     struct Controls {
@@ -78,14 +75,16 @@ class LevelingAmp final : public analog::DeviceProcessor {
 
     [[nodiscard]] Controls readTargets() const noexcept;
     void advanceControls(const Controls &targets) noexcept;
+    [[nodiscard]] bool isResting(const float *const *io, int channels, int samples) const noexcept;
     void updateGainReduction(int channels) noexcept;
-    void processSample(SideChainState &sideChain, float *const *io, int firstChannel,
-                       int endChannel, int sample) noexcept;
+    void processSample(OptoCell::State &cell, float *const *io, int firstChannel, int endChannel,
+                       int sample) noexcept;
     void processLinkedPair(float *const *io, int sample) noexcept;
     [[nodiscard]] double lineVoltsOf(float input) const noexcept;
-    void driveCell(SideChainState &sideChain, double meanWiperVolts) noexcept;
-    // A non-finite output resets the channel and its side-chain.
-    void writeOutput(SideChainState &sideChain, float *const *io, int channel, int sample,
+    [[nodiscard]] double panelVolts(ChannelState &channel, double tapVolts,
+                                    double swingVolts) const noexcept;
+    // A non-finite output resets the channel, its cell and every side-chain that drives it.
+    void writeOutput(OptoCell::State &cell, float *const *io, int channel, int sample,
                      double outputVolts) noexcept;
 
     LevelingAmpConfig config_;
@@ -94,7 +93,7 @@ class LevelingAmp final : public analog::DeviceProcessor {
     OptoCell cell_;
     OutputAmplifier amplifier_;
     std::array<ChannelState, maxChannels> channels_{};
-    std::array<SideChainState, maxChannels> sideChains_{}; // linked: only the first is in use
+    std::array<OptoCell::State, maxChannels> cells_{}; // linked: only the first is in use
     std::array<std::atomic<double>, parameterCount> targets_;
     std::atomic<double> gainReductionDb_{0.0};
     Controls controls_;

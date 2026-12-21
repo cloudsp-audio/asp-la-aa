@@ -72,12 +72,13 @@ struct Settings {
     bool limit = false;
     double gain = 30.0; // the uncompressed reference run stays below the amplifier's knee
     double sidechainHf = 0.0;
+    LevelingAmpConfig line = ratedLine(); // LevelingAmpConfig{} is the line of the plugin
 };
 
-// On the rated line. The dials are set before prepare(), so the device starts at these values
+// The dials are set before prepare(), so the device starts at these values
 // without smoothing.
 inline std::unique_ptr<LevelingAmp> makeDevice(const Settings &settings, double rate) {
-    auto device = std::make_unique<LevelingAmp>(ratedLine());
+    auto device = std::make_unique<LevelingAmp>(settings.line);
     device->setParameter("peak_reduction", settings.peakReduction);
     device->setParameter("mode", settings.limit ? 1.0 : 0.0);
     device->setParameter("gain", settings.gain);

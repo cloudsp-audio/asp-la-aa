@@ -18,12 +18,24 @@ constexpr double parallel(double firstOhms, double secondOhms) noexcept {
     return firstOhms * secondOhms / (firstOhms + secondOhms);
 }
 
+// Keeps the amplifier out of the uneven clipping that moves its bias. The slope has no step at the
+// start.
+double limited(double volts) noexcept {
+    const parts::LimiterSide &side =
+        volts > 0.0 ? parts::limiterAboveZero : parts::limiterBelowZero;
+    const double overVolts = std::abs(volts) - side.startVolts;
+    if (overVolts <= 0.0)
+        return volts;
+    const double roomVolts = side.topVolts - side.startVolts;
+    return std::copysign(side.startVolts + roomVolts * std::tanh(overVolts / roomVolts), volts);
+}
+
 } // namespace
 
 bool OutputAmplifier::prepare(double r22Ohms, double sampleRate, double loadOhms,
                               double c4Farads) noexcept {
     constexpr double lowestSampleRate = 44100.0;
-    constexpr double highestSampleRate = 3072000.0;
+    constexpr double highestSampleRate = 12288000.0; // 16x oversampling at a 768 kHz host
     if (!(sampleRate >= lowestSampleRate && sampleRate <= highestSampleRate) ||
         !(c4Farads >= parts::c4MinimumFarads && c4Farads <= parts::c4MaximumFarads) ||
         !curve_.prepare(r22Ohms, loadOhms))
@@ -59,17 +71,13 @@ bool OutputAmplifier::prepare(double r22Ohms, double sampleRate, double loadOhms
     c1Share_ = 1.0 / (1.0 + c1Rate * halfPeriod);
     c1Step_ = 2.0 * c1Rate * halfPeriod;
     feedback_ = gridVoltsPerOutputVolt * c1Share_;
-    // In the curve C1 is a battery, so the second stage's grid current flows through it from the
-    // first plate. The share R12 / (Rs + R12) of it charges C1; divided by the first stage's
-    // open-circuit gain it is in volts at the first grid, where c1Volts lives. DERIVED.
-    const double r12Share = parts::r12Ohms / (small.firstStageOhms + parts::r12Ohms);
-    c1VoltsPerGridAmp_ = parts::r12Ohms * r12Share / small.firstPlateGain;
     c2VoltsPerAmp_ = 1.0 / (parts::c2Farads * sampleRate);
 
     // spec S5: C5, primary resistance, then the inductance across the reflected load.
     const double midBandOhms = parts::midBandLoadOhms(loadOhms);
     const double reflectedLoadOhms = midBandOhms - parts::outputPrimaryOhms;
-    terminalShare_ = loadOhms / (loadOhms + parts::outputSecondaryOhms) / parts::outputTurnsRatio;
+    terminalShare_ = loadOhms / (loadOhms + parts::outputSecondaryOhms) / parts::outputTurnsRatio /
+                     parts::amplifierDrive;
     const double c5Ohms = halfPeriod / parts::c5Farads;
     const double inductorSiemens = halfPeriod / parts::outputPrimaryHenries;
     windingOhms_ = 1.0 / (inductorSiemens + 1.0 / reflectedLoadOhms);
@@ -158,7 +166,9 @@ double OutputAmplifier::applyTreble(State &state, double volts) const noexcept {
 // solved point.
 OutputAmplifier::Lane OutputAmplifier::beginLane(State &state, double wiperVolts) const noexcept {
     Lane lane{};
-    lane.gridVolts = (applyTreble(state, wiperVolts) - state.c1Volts) * c1Share_;
+    lane.gridVolts =
+        (applyTreble(state, parts::amplifierDrive * limited(wiperVolts)) - state.c1Volts) *
+        c1Share_;
     // Current into C5 = branchSiemens_ * node + historyAmps.
     lane.historyAmps = branchSiemens_ * (windingOhms_ * state.inductorAmps - state.c5Volts);
     lane.sourceVolts = outputOhms_ * lane.historyAmps;
@@ -202,14 +212,15 @@ double OutputAmplifier::finishLane(State &state, const Lane &lane) const noexcep
     const AmplifierCurve::CurrentRates rates = curve_.ratesAt(lane.slice, lane.pointSpot);
     ShiftedCurvePoint point = lane.point;
     point.output.volts += point.output.slope * shift;
-    point.secondGridAmps += rates.secondGridAmps * shift;
     point.c2Amps += rates.c2Amps * shift;
     state.lastCurveVolts = curveVolts;
     state.lastOutputVolts = point.output.volts;
     state.lastSlopeOverIdle = point.output.slope - idleSlope_;
     state.lastGuessScaleOverIdle =
         1.0 / (nodeLoad_ + point.output.slope * feedback_) - idleGuessScale_;
-    state.c1Volts += c1Step_ * (curveVolts + c1VoltsPerGridAmp_ * point.secondGridAmps);
+    // The second stage's grid current would charge C1 too. Left out, FITTED to the software model:
+    // its slow swing after loud sound is smaller than the circuit's.
+    state.c1Volts += c1Step_ * curveVolts;
     // C2 stays within the solved curves.
     constexpr double highestShift =
         AmplifierCurve::lowestC2ShiftVolts +

@@ -1,5 +1,6 @@
-// Whole unit without gain reduction against PUBLISHED data (plan task la-aa-S3-S5-T03). Nothing here
-// comes from our simulation, except numbers that are printed and marked as simulated.
+// Whole unit without gain reduction against PUBLISHED data (plan task la-aa-S3-S5-T03) and, for
+// the gain, the reference plugin. Nothing here comes from our simulation, except numbers that are
+// printed and marked as simulated.
 //   [SVC-1]    factory specification: gain 40 +/-1 dB, THD below 0.35 % at +10 dBm and below 0.75 %
 //              at +16 dBm, 600 ohm line and load.
 //   [MFR-3]    output transformer: +/-2 dB from 20 Hz to 40 kHz, maximum level +15 dBm.
@@ -7,6 +8,7 @@
 #include "devices/la-aa/BehaviourMap.h"
 #include "devices/la-aa/LevelingMeter.h"
 #include "devices/la-aa/OutputAmplifier.h"
+#include "devices/la-aa/ReferencePluginTargets.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -85,14 +87,18 @@ double amplifierGain(const OutputAmplifier &amplifier, double rate, double hz, d
 
 } // namespace
 
-TEST_CASE("la_aa_gain_structure: 40 dB at GAIN 100 with R22 33k", "[gate][published]") {
+// The reference plugin gives 37.63 dB on a quiet tone; a real unit is specified at 40 +/-1 dB
+// [SVC-1]. On the line of the plugin, with its default R22.
+TEST_CASE("la_aa_gain_structure: gain of the reference plugin at GAIN 100", "[gate][measured]") {
     analog_test::Rng rng(20261213);
     for (const double rate : {44100.0, 96000.0, 192000.0})
         for (const bool limit : {false, true}) {
-            // The published figure names no switch position, so both must meet it.
-            const double inputDbm = -40.0 + rng.uniform(-3.0, 3.0);
-            INFO("sample rate " << rate << ", limit " << limit << ", " << inputDbm << " dBm in");
-            CHECK_THAT(unitGainDb(kPrintedR22, limit, rate, inputDbm), WithinAbs(40.0, 1.0));
+            const double inputDb = -50.0 + rng.uniform(-3.0, 3.0);
+            INFO("sample rate " << rate << ", limit " << limit << ", " << inputDb << " dBFS in");
+            const double peak = staircasePeaks({.limit = limit, .gain = 100.0, .line = {}}, rate,
+                                               kToneHz, {dbToGain(inputDb)}, 1.0)[0];
+            CHECK_THAT(gainToDb(peak) - inputDb,
+                       WithinAbs(reference_plugin::kQuietFullGainDb, 1.0));
         }
 }
 

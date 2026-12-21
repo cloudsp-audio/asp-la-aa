@@ -2,11 +2,11 @@
 
 <AnalogPreset plugin="la-aa" version="1" name="Steady Voice-Over">
   <Notes></Notes>
-  <Param id="peak_reduction" value="70"/>
-  <Param id="gain" value="46"/>
+  <Param id="peak_reduction" value="50"/>
+  <Param id="gain" value="27"/>
   <Param id="mode" value="0"/>
-  <Param id="sidechain_hf" value="2"/>
-  <Param id="x_trim_in" value="-5"/>
+  <Param id="sidechain_hf" value="3"/>
+  <Param id="x_trim_in" value="0"/>
   <Param id="x_trim_out" value="0"/>
   <Param id="x_mix" value="100"/>
   <State key="x_trim_link" value="0"/>

@@ -7,7 +7,7 @@
   "tags": ["Compressor", "Leveling Amplifier", "Optical", "Tube"],
   "license": "agpl-3.0",
   "url": "https://github.com/cloudsp-audio/asp-la-aa",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "formats": ["vst3", "clap"],
   "systems": ["win", "mac", "linux"],
   "architectures": ["x64", "arm64"],

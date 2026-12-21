@@ -17,7 +17,7 @@ if(NOT EXISTS "${JUCE_DIR}/CMakeLists.txt")
 endif()
 
 # OversampledDevice prepares every factor up to this cap, and the device refuses internal rates
-# above 3.072 MHz, which 16x would exceed at 384 kHz.
+# above 12.288 MHz, which 16x would exceed at 384 kHz.
 set(ANALOG_MAX_OVERSAMPLING 4)
 
 # The repository that holds core/components and plugins/common/ (this one, or the framework
@@ -73,12 +73,16 @@ juce_add_plugin(la_aa_plugin
     PLUGIN_MANUFACTURER_CODE Clds
     PLUGIN_CODE Laaa
     FORMATS ${PLUGIN_FORMATS} Standalone
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/icon/icon.png"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE
     VST3_CATEGORIES Fx Dynamics
     AAX_CATEGORY AAX_ePlugInCategory_Dynamics)
+
+# Local preview and testing only: built on request, never by a normal build and never packaged.
+set_target_properties(la_aa_plugin_Standalone PROPERTIES EXCLUDE_FROM_ALL TRUE)
 
 # Every preset file is embedded; the program order is fixed in parameters/FactoryPresets.cpp.
 file(GLOB_RECURSE FACTORY_PRESET_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/presets/*.aspreset")

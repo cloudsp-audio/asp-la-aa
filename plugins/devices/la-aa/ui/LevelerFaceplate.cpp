@@ -4,6 +4,7 @@
 #include "devices/la-aa/LevelingAmp.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -35,6 +36,33 @@ constexpr double meterReferenceOffsetDb = 3.5;
 
 double gainFor(double decibels) { return std::pow(10.0, decibels / 20.0); }
 
+template <std::size_t count>
+double straightLines(double x, const std::array<std::array<double, 2>, count> &points,
+                     double tailSlope) {
+    if (x <= points.front()[0])
+        return points.front()[1];
+    for (std::size_t i = 1; i < count; ++i)
+        if (x < points[i][0]) {
+            const double along = (x - points[i - 1][0]) / (points[i][0] - points[i - 1][0]);
+            return points[i - 1][1] + along * (points[i][1] - points[i - 1][1]);
+        }
+    return points.back()[1] + tailSlope * (x - points.back()[0]);
+}
+
+// Needle deflection read off the reference plugin's film; input is level over 0 VU.
+double outputDeflection(double level) {
+    constexpr std::array<std::array<double, 2>, 6> points{
+        {{0.0, 0.0}, {0.126, 0.1025}, {0.252, 0.221}, {0.5, 0.49}, {1.0, 1.0}, {1.419, 1.333}}};
+    return straightLines(level, points, 0.795);
+}
+
+// Input is the gain as a factor, 1 at no reduction.
+double gainReductionDeflection(double gainReductionDb) {
+    constexpr std::array<std::array<double, 2>, 4> points{
+        {{0.0, 0.0}, {0.127, 0.1025}, {0.288, 0.288}, {1.0, 1.0}}};
+    return straightLines(gainFor(-gainReductionDb), points, 0.0);
+}
+
 // What a full-scale sine puts out, with 0 VU at `zeroVuDbu`; 1 is 0 VU.
 double fullScaleDeflection(double zeroVuDbu) {
     constexpr double zeroDbuVolts = 0.7746;
@@ -55,10 +83,10 @@ LevelerFaceplate::LevelerFaceplate(juce::AudioProcessorValueTreeState &state,
     : theme_(theme), meterSource_(std::move(meterSource)), plate_(*art_), readout_(theme_),
       meter_(*art_), mode_(*art_, modeCentre, readoutCallback(), find(state, ids::modeId),
                            {1.0f, "LIMIT", "COMPRESS"}),
-      sidechainHf_(*art_, sidechainHfCentre, sidechainHfHitDiameter, readoutCallback(),
-                   typeInCallback(), find(state, ids::sidechainHfId),
-                   {LevelerArt::Part::ScrewHead, 0.0f, LevelerArt::Part::ScrewNut,
-                    sidechainHfTurnDegrees}),
+      sidechainHf_(
+          *art_, sidechainHfCentre, sidechainHfHitDiameter, readoutCallback(), typeInCallback(),
+          find(state, ids::sidechainHfId),
+          {LevelerArt::Part::ScrewHead, 0.0f, LevelerArt::Part::ScrewNut, sidechainHfTurnDegrees}),
       gain_(*art_, gainCentre, knobHitDiameter, readoutCallback(), typeInCallback(),
             find(state, ids::gainId), {LevelerArt::Part::Knob, knobStartDegrees}),
       peakReduction_(*art_, peakReductionCentre, knobHitDiameter, readoutCallback(),
@@ -88,8 +116,7 @@ void LevelerFaceplate::refresh() {
         lastAudioMs_ = now;
     }
     meter_.setLamp(isPowered());
-    meter_.follow(meterDeflection(now - lastAudioMs_ < audioGoneMs),
-                  selector_.view() != MeterView::GainReduction);
+    meter_.follow(meterDeflection(now - lastAudioMs_ < audioGoneMs));
 }
 
 // Gain reduction rests at 0 VU and falls to the left; the output rests at the left stop. When the
@@ -100,9 +127,10 @@ double LevelerFaceplate::meterDeflection(bool audioRuns) const {
         return 0.0;
     const auto view = selector_.view();
     if (view == MeterView::GainReduction)
-        return audioRuns ? gainFor(-meterSource_.gainReductionDb()) : 1.0;
+        return audioRuns ? gainReductionDeflection(meterSource_.gainReductionDb()) : 1.0;
     const double zeroVuDbu = view == MeterView::OutputPlus10 ? 10.0 : 4.0;
-    return audioRuns ? meterSource_.outputLevel() * fullScaleDeflection(zeroVuDbu) : 0.0;
+    return audioRuns ? outputDeflection(meterSource_.outputLevel() * fullScaleDeflection(zeroVuDbu))
+                     : 0.0;
 }
 
 void LevelerFaceplate::paint(juce::Graphics &graphics) {

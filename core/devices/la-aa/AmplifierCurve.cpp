@@ -2,11 +2,13 @@
 #include "devices/la-aa/AmplifierCurve.h"
 
 #include "components/math/SquareMatrix.h"
+#include "devices/la-aa/AmplifierCurveTable.h"
 #include "devices/la-aa/AmplifierValues.h"
 #include "devices/la-aa/LevelingAmpValues.h"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <new>
@@ -321,8 +323,7 @@ AmplifierSmallSignal smallSignalAt(const MidBandSolution &idle) noexcept {
             1.0 / (1.0 / r9Ohms + 1.0 / tubeOhms),
             std::abs(idle.voltsPerInputVolt[mid_band::secondPlate] /
                      idle.voltsPerInputVolt[mid_band::firstPlate]),
-            idle.nodeOhms[mid_band::outputNode][mid_band::outputNode],
-            idle.voltsPerInputVolt[mid_band::firstPlate]};
+            idle.nodeOhms[mid_band::outputNode][mid_band::outputNode]};
 }
 
 // A mid-band solution as a curve point, as deviations from idle.
@@ -330,14 +331,12 @@ class PointReader {
   public:
     PointReader(const std::array<double, dc::nodeCount> &idleVolts,
                 const MidBandSolution &idle) noexcept
-        : c1Volts_(idleVolts[dc::secondGrid] - idleVolts[dc::firstPlate]),
-          c2Volts_(idleVolts[dc::upperGrid] - idleVolts[dc::secondPlate]), idle_(read(idle, 0.0)) {}
+        : c2Volts_(idleVolts[dc::upperGrid] - idleVolts[dc::secondPlate]), idle_(read(idle, 0.0)) {}
 
     [[nodiscard]] ShiftedCurvePoint operator()(const MidBandSolution &solution,
                                                double c2ShiftVolts) const noexcept {
         const ShiftedCurvePoint point = read(solution, c2ShiftVolts);
         return {{point.output.volts - idle_.output.volts, point.output.slope},
-                point.secondGridAmps - idle_.secondGridAmps,
                 point.c2Amps - idle_.c2Amps};
     }
 
@@ -346,15 +345,12 @@ class PointReader {
                                          double c2ShiftVolts) const noexcept {
         using namespace amplifier_values;
         const auto &volts = solution.volts;
-        const double secondGrid = volts[mid_band::firstPlate] + c1Volts_;
         const double upperGrid = volts[mid_band::secondPlate] + c2Volts_ - c2ShiftVolts;
         return {{volts[mid_band::outputNode], solution.voltsPerInputVolt[mid_band::outputNode]},
-                gridCurrent(voltageTriode, secondGrid - volts[mid_band::secondCathode]).amps,
                 gridCurrent(outputTriode, upperGrid - volts[mid_band::upperCathode]).amps +
                     (upperGrid - volts[mid_band::outputNode]) / r15Ohms};
     }
 
-    double c1Volts_;
     double c2Volts_;
     ShiftedCurvePoint idle_;
 };
@@ -454,7 +450,15 @@ bool AmplifierCurve::solve(double r22Ohms, double loadOhms, Solved &solved) {
         return false;
     solved.smallSignal = smallSignalAt(idle);
 
-    solved.points.resize(c2ShiftCount * curve_grid::pointsPerCurve);
+#if !defined(ANALOG_SOLVE_AMPLIFIER_CURVE) // set only to make the table
+    if (r22Ohms == amplifier_values::r22Ohms && loadOhms == amplifier_values::loadOhms) {
+        solved.points.assign(std::begin(solvedAmplifierCurve), std::end(solvedAmplifierCurve));
+        fillTerms(solved);
+        return true;
+    }
+#endif
+
+    solved.points.resize(pointCount);
     const PointReader reader(volts, idle);
     const auto fill = [&](std::size_t shift, MidBandSolution &start) {
         const double shiftVolts =
@@ -492,8 +496,6 @@ void AmplifierCurve::fillTerms(Solved &solved) {
                                 leftRise,
                                 3.0 * rise - 2.0 * leftRise - rightRise,
                                 leftRise + rightRise - 2.0 * rise,
-                                left.secondGridAmps,
-                                right.secondGridAmps - left.secondGridAmps,
                                 left.c2Amps,
                                 right.c2Amps - left.c2Amps};
         }

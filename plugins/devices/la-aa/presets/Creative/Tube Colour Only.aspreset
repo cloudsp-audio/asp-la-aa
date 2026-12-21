@@ -7,7 +7,7 @@
   <Param id="mode" value="0"/>
   <Param id="sidechain_hf" value="0"/>
   <Param id="x_trim_in" value="15"/>
-  <Param id="x_trim_out" value="-15"/>
+  <Param id="x_trim_out" value="-17"/>
   <Param id="x_mix" value="100"/>
   <State key="x_trim_link" value="0"/>
 </AnalogPreset>

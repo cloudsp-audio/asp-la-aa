@@ -57,43 +57,30 @@ double meanSiemensOfSine(double rate, double hz, double panelRms, double offsetV
     return sum / static_cast<double>(averaged);
 }
 
-// K (mean light) for a steady sine, in V/us. The light is the speed of the charge P in the panel:
-// dP/dt = a (|v - P| - V0)^2 towards v, and 0 while |v - P| is below V0. By Runge-Kutta steps far
-// shorter than a sample.
-double settledCarriers(double panelRms, double hz) {
-    constexpr int cycles = 100;
-    constexpr int averagedCycles = 10;
-    constexpr int stepsPerCycle = 2000;
-    const double step = 1.0 / (hz * stepsPerCycle);
+// K (mean light) for a steady sine. Light above a threshold with an exponential foot,
+// s ln(1 + exp(x / s)), so a little is left at 0 V.
+double lightOver(double volts) {
+    const double x = std::abs(volts) - values::lightThresholdVolts;
+    const double s = values::lightKneeVolts;
+    return std::max(x, 0.0) + s * std::log1p(std::exp(-std::abs(x) / s));
+}
+
+double settledCarriers(double panelRms) {
+    constexpr int steps = 20000;
     const double peak = panelRms * std::numbers::sqrt2;
-    const auto speed = [&](double halfSteps, double charge) {
-        const double field = peak * std::sin(std::numbers::pi * halfSteps / stepsPerCycle) - charge;
-        const double over = std::max(std::abs(field) - values::lightThresholdVolts, 0.0);
-        return std::copysign(values::panelChargeRate * over * over, field);
-    };
-    double charge = 0.0;
-    double moved = 0.0;
-    for (int i = 0; i < cycles * stepsPerCycle; ++i) {
-        const double at = 2.0 * (i % stepsPerCycle);
-        const double a = speed(at, charge);
-        const double b = speed(at + 1.0, charge + 0.5 * step * a);
-        const double c = speed(at + 1.0, charge + 0.5 * step * b);
-        const double d = speed(at + 2.0, charge + step * c);
-        const double change = step * (a + 2.0 * b + 2.0 * c + d) / 6.0;
-        charge += change;
-        if (i >= (cycles - averagedCycles) * stepsPerCycle)
-            moved += std::abs(change);
-    }
-    return values::lightSiemens * moved * hz / averagedCycles * 1.0e-6;
+    double sum = 0.0;
+    for (int i = 0; i < steps; ++i)
+        sum += lightOver(peak * std::sin(2.0 * std::numbers::pi * (i + 0.5) / steps));
+    return values::lightSiemens * sum / steps;
 }
 
 // Panel volts that settle at a conductance.
-double panelRmsFor(double carriers, double hz) {
+double panelRmsFor(double carriers) {
     double low = 1.0;
     double high = 1000.0;
     for (int i = 0; i < 30; ++i) {
         const double middle = 0.5 * (low + high);
-        (settledCarriers(middle, hz) < carriers ? low : high) = middle;
+        (settledCarriers(middle) < carriers ? low : high) = middle;
     }
     return low;
 }
@@ -105,9 +92,8 @@ constexpr double kDeepSiemens = 2.0e-4;
 
 double expectedSiemens(double carriers) { return values::darkSiemens + carriers; }
 
-// The cell equations for a constant mean light, by Runge-Kutta steps far shorter than a sample. The
-// fast trap holds Mi N / (N + hi) at every moment, so each change of the carriers also moves
-// Mi hi / (N + hi)^2 of it into or out of that trap.
+// The cell equations for a constant mean light, by Runge-Kutta steps far shorter than a sample.
+// What the traps take, the carriers lose.
 struct Reference {
     double carriers = 0.0;
     double middleFill = 0.0;
@@ -124,11 +110,8 @@ struct Reference {
         };
         const double middle = filling(values::middleTrap, middleFill);
         const double slow = filling(values::slowTrap, slowFill);
-        const double room = carriers + values::trapHalfSiemens;
-        const double fastLoad = values::trapStoreSiemens * values::trapHalfSiemens / (room * room);
-        return {(values::lightRate * (litCarriers - carriers) -
-                 values::middleTrap.storeSiemens * middle - values::slowTrap.storeSiemens * slow) /
-                    (1.0 + fastLoad),
+        return {values::cellRate * (litCarriers - carriers) -
+                    values::middleTrap.storeSiemens * middle - values::slowTrap.storeSiemens * slow,
                 middle, slow};
     }
 
@@ -161,11 +144,10 @@ TEST_CASE("la_aa_cell: a rested cell has exactly the dark conductance", "[gate]"
 }
 
 TEST_CASE("la_aa_cell: the settled conductance is that of the mean light", "[gate]") {
-    // 100 Hz gives less light than 2 kHz from the same volts. 79 V is near the ceiling of the
-    // driver.
+    // 79 V is near the ceiling of the driver.
     for (const double hz : {100.0, 2000.0, 10000.0})
-        for (const double panelRms : {panelRmsFor(kDeepSiemens, 2000.0), 79.0}) {
-            const double expected = conductanceDb(expectedSiemens(settledCarriers(panelRms, hz)));
+        for (const double panelRms : {panelRmsFor(kDeepSiemens), 79.0}) {
+            const double expected = conductanceDb(expectedSiemens(settledCarriers(panelRms)));
             for (const double rate : {44100.0, 192000.0}) {
                 const double settled = conductanceDb(meanSiemensOfSine(rate, hz, panelRms));
                 INFO(panelRms << " V rms at " << hz << " Hz, sample rate " << rate << ": "
@@ -178,7 +160,7 @@ TEST_CASE("la_aa_cell: the settled conductance is that of the mean light", "[gat
 // Both half-cycles give the same light in the end, whatever pushes one of them further.
 TEST_CASE("la_aa_cell: an uneven drive settles at the light of an even one", "[gate]") {
     for (const double carriers : {kMemorySiemens, kDeepSiemens}) {
-        const double panelRms = panelRmsFor(carriers, 10000.0);
+        const double panelRms = panelRmsFor(carriers);
         const double even = conductanceDb(expectedSiemens(carriers));
         for (const double rate : {44100.0, 192000.0}) {
             const double uneven =
@@ -191,16 +173,13 @@ TEST_CASE("la_aa_cell: an uneven drive settles at the light of an even one", "[g
 }
 
 TEST_CASE("la_aa_cell: finite and bounded at any panel voltage", "[gate]") {
-    // The panel driver cannot pass its supply, nor can the charge, so this is the most light.
-    const double mostOver = 2.0 * values::supplyVolts;
-    const double mostSiemens = expectedSiemens(values::lightSiemens * values::panelChargeRate *
-                                               mostOver * mostOver * 1.0e-6);
     const auto isFill = [](double fill) { return fill >= 0.0 && fill <= 1.0; };
     for (const double rate :
          {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 384000.0, 3072000.0}) {
         const OptoCell cell = preparedCell(rate);
         for (const double volts : {1e-300, 1e-6, 1.0, 150.0, 1e4, 1e12, 1e300}) {
             INFO("sample rate " << rate << ", " << volts << " V");
+            const double mostSiemens = expectedSiemens(values::lightSiemens * lightOver(volts));
             bool inRange = true;
             OptoCell::State state{};
             const auto drive = [&](std::size_t samples, auto &&panelVolts) {
@@ -209,8 +188,7 @@ TEST_CASE("la_aa_cell: finite and bounded at any panel voltage", "[gate]") {
                     const double siemens = cell.siemens(state);
                     inRange = inRange && siemens >= values::darkSiemens &&
                               siemens <= mostSiemens * (1.0 + 1e-9) &&
-                              isFill(state.middleTrapFill) && isFill(state.slowTrapFill) &&
-                              std::abs(state.panelCharge) <= values::supplyVolts;
+                              isFill(state.middleTrapFill) && isFill(state.slowTrapFill);
                 }
             };
             drive(200000, [&](std::size_t) { return volts; });
@@ -221,18 +199,18 @@ TEST_CASE("la_aa_cell: finite and bounded at any panel voltage", "[gate]") {
     }
 }
 
-// The first part of the decay is the carriers and the fast trap, the last seconds are the others.
+// The first part of the decay is the carriers, the last seconds are the others.
 TEST_CASE("la_aa_cell: the decay after a burst follows the equations", "[gate]") {
     constexpr double hz = 2000.0;
     for (const double carriers : {kShallowSiemens, kDeepSiemens})
         for (const double burstSeconds : {0.3, 5.0}) {
-            const double panelRms = panelRmsFor(carriers, hz);
+            const double panelRms = panelRmsFor(carriers);
             Reference expected;
             expected.run(burstSeconds, carriers);
             std::vector<double> expectedDb;
             constexpr double steps[] = {0.02, 0.03, 0.15, 0.3, 0.5, 1.0, 2.0};
             for (const double step : steps) {
-                expected.run(step, 0.0);
+                expected.run(step, settledCarriers(0.0));
                 expectedDb.push_back(conductanceDb(expectedSiemens(expected.carriers)));
             }
             for (const double rate : {44100.0, 192000.0}) {
@@ -263,7 +241,7 @@ TEST_CASE("la_aa_cell: the decay after a burst follows the equations", "[gate]")
 // [PAPER-13].
 TEST_CASE("la_aa_cell: recharging after a burst is faster than from rest", "[gate]") {
     constexpr double rate = 48000.0;
-    const double panelPeak = panelRmsFor(kMemorySiemens, 1000.0) * std::numbers::sqrt2;
+    const double panelPeak = panelRmsFor(kMemorySiemens) * std::numbers::sqrt2;
     const OptoCell cell = preparedCell(rate);
     const double step = 2.0 * std::numbers::pi * 1000.0 / rate;
     const std::size_t second = samplesFor(rate, 1.0);
@@ -298,17 +276,24 @@ TEST_CASE("la_aa_cell: recharging after a burst is faster than from rest", "[gat
 TEST_CASE("la_aa_cell: settleSeconds is the decay of the slowest mode at rest", "[gate]") {
     constexpr double rate = 44100.0;
     const OptoCell cell = preparedCell(rate);
+    // The light law leaves a little light at 0 V, so the decay is read against an undriven cell.
     OptoCell::State state{};
-    for (std::size_t i = 0; i < samplesFor(rate, 0.05); ++i)
+    OptoCell::State undriven{};
+    for (std::size_t i = 0; i < samplesFor(rate, 0.05); ++i) {
         cell.processSample(state, 50.0);
+        cell.processSample(undriven, 0.0);
+    }
     const auto carriersAfter = [&](double seconds) {
-        for (std::size_t i = 0; i < samplesFor(rate, seconds); ++i)
+        for (std::size_t i = 0; i < samplesFor(rate, seconds); ++i) {
             cell.processSample(state, 0.0);
-        return cell.siemens(state) - values::darkSiemens;
+            cell.processSample(undriven, 0.0);
+        }
+        return cell.siemens(state) - cell.siemens(undriven);
     };
-    // Late enough for the faster modes to be gone and the cell to be almost empty.
-    constexpr double apartSeconds = 50.0;
-    const double early = carriersAfter(200.0);
+    // Late enough for the faster modes to be gone and the cell to be almost empty, and early enough
+    // for the difference to be far above the rounding of the dark conductance.
+    constexpr double apartSeconds = 10.0;
+    const double early = carriersAfter(15.0);
     const double late = carriersAfter(apartSeconds);
     const double measuredSeconds = std::log(1e6) * apartSeconds / std::log(early / late);
     CHECK_THAT(OptoCell::settleSeconds(), WithinRel(measuredSeconds, kTimeRatio));

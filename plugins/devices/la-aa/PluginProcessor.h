@@ -144,7 +144,7 @@ class LevelerProcessor final : public juce::AudioProcessor,
     std::atomic<std::uint32_t> audioBlocks_{0};
     int maxBlockSize_ = 1;
     int currentProgram_ = 0;
-    bool deviceReady_ = false;
+    std::atomic<bool> deviceReady_{false};
     // Created at the first editor open; message thread only.
     std::unique_ptr<analog::leveler::LevelerEditorResources> editorResources_;
 

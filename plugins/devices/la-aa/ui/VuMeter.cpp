@@ -16,13 +16,13 @@ constexpr float lampOffOpacity = 0.45f;
 // Fitted to the tick marks of meter_plate.svg: -20, -10, -3, 0 and +3 all lie within 0.4 degrees.
 constexpr double leftEndDegrees = -45.5;
 constexpr double degreesToZeroVu = 64.4;
-constexpr double maxDeflection = 1.45;
+// +3 VU, where the printed red arc ends. The movement runs on past it unseen; only the drawn angle
+// stops.
+constexpr double maxDeflection = 1.4125;
 
-// A sudden 0 VU reads 99 % after 300 ms and overshoots by 1.3 % (IEC 60268-17). For an averaged
-// reading the needle alone takes 265 ms, so that with the averaging the whole chain takes 300 ms.
+// A sudden 0 VU reads 99 % after 300 ms and overshoots by 1.3 % (IEC 60268-17).
 constexpr double damping = 0.81;
-constexpr double naturalFrequency = 13.42;        // radians per second
-constexpr double averagedNaturalFrequency = 15.3; // radians per second
+constexpr double naturalFrequency = 13.42; // radians per second
 constexpr double longestStepSeconds = 0.002;
 constexpr double longestGapSeconds = 0.25;
 
@@ -37,17 +37,16 @@ VuMeter::VuMeter(const LevelerArt &art) : art_(art) {
     drawnDegrees_ = needleDegrees();
 }
 
-void VuMeter::follow(double deflection, bool averaged) {
+void VuMeter::follow(double deflection) {
     const double now = juce::Time::getMillisecondCounterHiRes();
     const double elapsed = (now - lastFollowMs_) / 1000.0;
     lastFollowMs_ = now;
-    advance(std::clamp(deflection, 0.0, maxDeflection), std::clamp(elapsed, 0.0, longestGapSeconds),
-            averaged ? averagedNaturalFrequency : naturalFrequency);
+    advance(std::max(deflection, 0.0), std::clamp(elapsed, 0.0, longestGapSeconds));
     repaintIfMoved();
 }
 
 void VuMeter::jumpTo(double deflection) {
-    position_ = std::clamp(deflection, 0.0, maxDeflection);
+    position_ = std::max(deflection, 0.0);
     velocity_ = 0.0;
     repaintIfMoved();
 }
@@ -60,7 +59,7 @@ void VuMeter::setLamp(bool on) {
     repaint();
 }
 
-void VuMeter::advance(double target, double seconds, double frequency) {
+void VuMeter::advance(double target, double seconds) {
     if (std::abs(target - position_) < restTolerance && std::abs(velocity_) < restTolerance) {
         position_ = target;
         velocity_ = 0.0;
@@ -69,14 +68,19 @@ void VuMeter::advance(double target, double seconds, double frequency) {
     const int steps = std::max(1, static_cast<int>(std::ceil(seconds / longestStepSeconds)));
     const double step = seconds / steps;
     for (int i = 0; i < steps; ++i) {
-        velocity_ +=
-            step * frequency * (frequency * (target - position_) - 2.0 * damping * velocity_);
+        velocity_ += step * naturalFrequency *
+                     (naturalFrequency * (target - position_) - 2.0 * damping * velocity_);
         position_ += step * velocity_;
+        if (position_ < 0.0) {
+            position_ = 0.0;
+            velocity_ = 0.0;
+        }
     }
 }
 
 float VuMeter::needleDegrees() const {
-    return static_cast<float>(leftEndDegrees + degreesToZeroVu * position_);
+    return static_cast<float>(leftEndDegrees +
+                              degreesToZeroVu * std::min(position_, maxDeflection));
 }
 
 void VuMeter::repaintIfMoved() {

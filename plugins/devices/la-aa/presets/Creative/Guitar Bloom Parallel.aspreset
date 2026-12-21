@@ -2,11 +2,11 @@
 
 <AnalogPreset plugin="la-aa" version="1" name="Guitar Bloom Parallel">
   <Notes></Notes>
-  <Param id="peak_reduction" value="100"/>
-  <Param id="gain" value="69"/>
+  <Param id="peak_reduction" value="71"/>
+  <Param id="gain" value="60"/>
   <Param id="mode" value="1"/>
   <Param id="sidechain_hf" value="0"/>
-  <Param id="x_trim_in" value="-5"/>
+  <Param id="x_trim_in" value="0"/>
   <Param id="x_trim_out" value="0"/>
   <Param id="x_mix" value="40"/>
   <State key="x_trim_link" value="0"/>

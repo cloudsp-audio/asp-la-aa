@@ -9,11 +9,12 @@
 namespace analog::la_aa {
 
 // Spec §4 S3 to S5: from the GAIN wiper to the load.
-//   treble section (C4 and the grid-plate capacitance of the second stage)
+//   a limiter, not in the circuit -> treble section (C4 and the grid-plate capacitance of the
+//   second stage)
 //   -> the amplifier's curve and C1, inside the feedback loop -> C5 -> T2 -> load
-// Voltages are deviations from idle, so silence gives exactly 0. Grid current charges C1 and C2
+// Voltages are deviations from idle, so silence gives exactly 0. Grid current charges C2
 // during loud signals, which shifts the bias for some tens of milliseconds. Not modeled: the same
-// at C3, the saturation of T2 and its treble loss.
+// at C1 and C3, the saturation of T2 and its treble loss.
 class OutputAmplifier {
   public:
     static constexpr int maxIterations = 16;
@@ -31,9 +32,10 @@ class OutputAmplifier {
         double lastSlopeOverIdle = 0.0;
         double lastGuessScaleOverIdle = 0.0; // 1 / the start guess's denominator, minus idle
         std::uint64_t fallbackCount = 0;     // samples where the solver ran out of iterations
+        bool operator==(const State &) const = default;
     };
 
-    // r22Ohms in [20e3, 100e3], sampleRate in [44100, 3072000], loadOhms in [600, 100e3], c4Farads
+    // r22Ohms in [20e3, 100e3], sampleRate in [44100, 12288000], loadOhms in [600, 100e3], c4Farads
     // in [50e-12, 380e-12]. Not for the audio thread. False if a value is outside its range or the
     // circuit could not be solved.
     [[nodiscard]] bool prepare(double r22Ohms, double sampleRate,
@@ -94,7 +96,6 @@ class OutputAmplifier {
 
     double c1Share_ = 0.0; // C1's voltage change reaches the grid only in part within one sample
     double c1Step_ = 0.0;
-    double c1VoltsPerGridAmp_ = 0.0; // the second stage's grid current, referred to the first grid
     double c2VoltsPerAmp_ = 0.0;
     double feedback_ = 0.0;
     double outputOhms_ = 0.0;
@@ -106,7 +107,7 @@ class OutputAmplifier {
     double windingOhms_ = 0.0;   // T2 inductance and the load in parallel
     double c5Step_ = 0.0;
     double inductorStep_ = 0.0;
-    double terminalShare_ = 0.0; // load volts over winding volts
+    double terminalShare_ = 0.0; // load volts over winding volts, drive divided out
     double tailSeconds_ = 0.0;
     double normalTailSeconds_ = 0.0;
 };

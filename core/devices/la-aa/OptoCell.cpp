@@ -10,23 +10,9 @@ namespace analog::la_aa {
 
 namespace {
 
-// Siemens held by the fast trap, for the carriers it is in balance with.
-double trappedSiemens(double carrierSiemens) noexcept {
-    return values::trapStoreSiemens * carrierSiemens / (carrierSiemens + values::trapHalfSiemens);
-}
-
-// The carriers that are left free when the fast trap has taken its share of the total: the positive
-// root of g^2 - excess g - trapHalf total = 0. Each form avoids a difference of near-equal numbers.
-double freeSiemens(double totalSiemens) noexcept {
-    const double excess = totalSiemens - values::trapStoreSiemens - values::trapHalfSiemens;
-    const double product = values::trapHalfSiemens * totalSiemens;
-    const double root = std::sqrt(excess * excess + 4.0 * product);
-    return excess > 0.0 ? 0.5 * (excess + root) : 2.0 * product / (root - excess);
-}
-
 // Slowest decay rate of the dark cell near rest, 1/s: the root x below the lowest emptyRate of
-//   x (1 + trapStore / trapHalf + sum of pull / (emptyRate - x)) = lightRate,
-//   pull = storeSiemens emptyRate / halfSiemens of the middle and the slow trap
+//   x (1 + sum of pull / (emptyRate - x)) = cellRate,
+//   pull = storeSiemens emptyRate / halfSiemens of each trap
 // The left side only rises there, so halving the interval finds it.
 constexpr double slowestRate() noexcept {
     constexpr auto slowedBy = [](const values::TrapValues &trap, double x) {
@@ -36,9 +22,9 @@ constexpr double slowestRate() noexcept {
     double high = std::min(values::middleTrap.emptyRate, values::slowTrap.emptyRate);
     for (int i = 0; i < 40; ++i) {
         const double x = 0.5 * (low + high);
-        const double left = x * (1.0 + values::trapStoreSiemens / values::trapHalfSiemens +
-                                 slowedBy(values::middleTrap, x) + slowedBy(values::slowTrap, x));
-        (left < values::lightRate ? low : high) = x;
+        const double left =
+            x * (1.0 + slowedBy(values::middleTrap, x) + slowedBy(values::slowTrap, x));
+        (left < values::cellRate ? low : high) = x;
     }
     return low;
 }
@@ -50,53 +36,68 @@ void OptoCell::prepare(double sampleRate) noexcept {
         const double empty = trap.emptyRate / sampleRate;
         return {empty, empty / trap.halfSiemens};
     };
-    halfChargeStep_ = 0.5 * values::panelChargeRate / sampleRate;
-    lightStep_ = values::lightRate / sampleRate;
+    cellStep_ = values::cellRate / sampleRate;
     middleTrapStep_ = stepOf(values::middleTrap);
     slowTrapStep_ = stepOf(values::slowTrap);
 }
 
-double OptoCell::siemens(const State &state) const noexcept {
-    return values::darkSiemens + state.carrierSiemens;
+const OptoCell::LightTable &OptoCell::sharedLightTable() noexcept {
+    static const LightTable table = buildLightTable();
+    return table;
+}
+
+OptoCell::LightTable OptoCell::buildLightTable() noexcept {
+    LightTable table{};
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        const double knees = static_cast<double>(i) / lightStepsPerKnee -
+                             values::lightThresholdVolts / values::lightKneeVolts;
+        const double foot = std::exp(knees);
+        table[i] = {values::lightKneeVolts * std::log1p(foot),
+                    values::lightKneeVolts / lightStepsPerKnee * foot / (1.0 + foot)};
+    }
+    return table;
+}
+
+// Cubic Hermite interpolation of s ln(1 + exp(x / s)), within 1 part in 10^6 of it. Past the
+// table it is x, at most 1e-7 V too low.
+double OptoCell::voltsOverThreshold(double panelVolts) const noexcept {
+    constexpr double stepsPerVolt = lightStepsPerKnee / values::lightKneeVolts;
+    const double volts = std::abs(panelVolts);
+    const double position = volts * stepsPerVolt;
+    if (!(position < static_cast<double>(lightIntervals))) // also NaN, which must not be an index
+        return volts - values::lightThresholdVolts;
+    const auto index = static_cast<std::size_t>(position);
+    const double t = position - static_cast<double>(index);
+    const LightPoint &from = (*lightTable_)[index];
+    const LightPoint &to = (*lightTable_)[index + 1];
+    const double step = to.overVolts - from.overVolts;
+    const double bendFrom = from.rise - step;
+    const double bendTo = step - to.rise;
+    return from.overVolts + t * (step + (1.0 - t) * ((1.0 - t) * bendFrom + t * bendTo));
 }
 
 // The filling rate grows with the carriers, far past what an explicit step can follow. This is the
 // implicit one: the result stays in 0 to 1 for any carriers and sample rate.
-double OptoCell::nextFill(double fill, const TrapStep &step, double carrierSiemens) noexcept {
-    const double filling = step.fill * carrierSiemens;
-    return (fill + filling) / (1.0 + step.empty + filling);
+analog::math::DoublePair OptoCell::nextTrapFills(const State &state) const noexcept {
+    using analog::math::pairOf;
+    using analog::math::splat;
+    const auto filling =
+        pairOf(middleTrapStep_.fill, slowTrapStep_.fill) * splat(state.carrierSiemens);
+    return (pairOf(state.middleTrapFill, state.slowTrapFill) + filling) /
+           (splat(1.0) + pairOf(middleTrapStep_.empty, slowTrapStep_.empty) + filling);
 }
 
 void OptoCell::processSample(State &state, double panelVolts) const noexcept {
-    // The charge moves in two half steps, the later one at the rate of the last sample. One full
-    // step would lose light at high frequencies, where a cycle has few samples.
-    const double firstHalf = state.chargeToMove;
-    state.panelCharge += firstHalf;
-    // V4 cannot reach its supply, so the limit only keeps absurd input finite.
-    const double field =
-        std::clamp(panelVolts, -values::supplyVolts, values::supplyVolts) - state.panelCharge;
-    const double over = std::max(std::abs(field) - values::lightThresholdVolts, 0.0);
-    // The implicit step secondHalf = halfChargeStep (over - secondHalf)^2, solved. Below the
-    // threshold it is exactly 0, so the solve is skipped there.
-    double secondHalf = 0.0;
-    if (over != 0.0) {
-        const double root = 1.0 + std::sqrt(1.0 + 4.0 * halfChargeStep_ * over);
-        secondHalf = 4.0 * halfChargeStep_ * over * over / (root * root);
-    }
-    state.chargeToMove = std::copysign(secondHalf, field);
-    state.panelCharge += state.chargeToMove;
-    const double moved = std::abs(firstHalf) + secondHalf;
-
+    const double over = voltsOverThreshold(panelVolts);
     const double carriers = state.carrierSiemens;
-    const double middleTrapFill = nextFill(state.middleTrapFill, middleTrapStep_, carriers);
-    const double slowTrapFill = nextFill(state.slowTrapFill, slowTrapStep_, carriers);
-    // The light is moved per sample period, so lightRate times the light no longer contains it.
-    // From 44.1 kHz up one sample takes less than 7 % of the carriers: they cannot go below zero.
-    constexpr double siemensPerVoltMoved = values::lightRate * values::lightSiemens * 1.0e-6;
-    state.carrierSiemens = freeSiemens(
-        carriers + trappedSiemens(carriers) + siemensPerVoltMoved * moved - lightStep_ * carriers -
-        values::middleTrap.storeSiemens * (middleTrapFill - state.middleTrapFill) -
-        values::slowTrap.storeSiemens * (slowTrapFill - state.slowTrapFill));
+    const analog::math::DoublePair fills = nextTrapFills(state);
+    const double middleTrapFill = leftOf(fills);
+    const double slowTrapFill = rightOf(fills);
+    const double trapped =
+        values::middleTrap.storeSiemens * (middleTrapFill - state.middleTrapFill) +
+        values::slowTrap.storeSiemens * (slowTrapFill - state.slowTrapFill);
+    const double total = carriers + cellStep_ * values::lightSiemens * over - trapped;
+    state.carrierSiemens = std::max(total, 0.0) / (1.0 + cellStep_);
     state.middleTrapFill = middleTrapFill;
     state.slowTrapFill = slowTrapFill;
 }

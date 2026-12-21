@@ -2,8 +2,10 @@
 //
 // Expected values come from the independent circuit simulation of the 1965/66 side-chain
 // [SIM-1] (spec §4 P1 "Rev 4 side-chain numbers"): input at the PEAK REDUCTION wiper, output at
-// the light panel. The panel capacitance is the fitted 1.436587 nF of plan task la-aa-S1-S2-T22
-// (the simulation's script with only that value changed, which before used 1.8 nF).
+// the light panel. The same script with only the four refitted parts changed (C6, R30, R8
+// and the panel; R3 fully up, as here), see side_refit.py in the simulation folder. The parts were
+// fitted to the reference plugin; whether they match it is checked by la_aa_ratio_map and
+// la_aa_burst_map.
 #include "common/SpectrumAnalysis.h"
 #include "devices/la-aa/SideChainDrive.h"
 #include "signals/TestSignals.h"
@@ -69,9 +71,9 @@ double panelRms(double wiperPeak) {
 
 TEST_CASE("la_aa_sidechain: total gain and shape with R37 flat", "[sanity]") {
     const double at1k = smallSignalGainDb(1000.0, kFlat);
-    CHECK_THAT(at1k, WithinAbs(57.2, 1.5));
-    const Point points[] = {{30.0, 4.4},   {100.0, 4.4},    {500.0, 0.8},
-                            {5000.0, 0.0}, {10000.0, -0.6}, {20000.0, -3.5}};
+    CHECK_THAT(at1k, WithinAbs(57.8, 1.5));
+    const Point points[] = {{30.0, 2.3},   {100.0, 4.7},   {500.0, 1.3},
+                            {5000.0, 0.1}, {10000.0, 0.0}, {20000.0, -2.6}};
     for (const Point &point : points) {
         INFO(point.hz << " Hz");
         CHECK_THAT(smallSignalGainDb(point.hz, kFlat) - at1k, WithinAbs(point.db, 1.0));
@@ -82,8 +84,8 @@ TEST_CASE("la_aa_sidechain: R37 at maximum dips near 200 Hz and lifts the treble
     const double at1k = smallSignalGainDb(1000.0, kMaximumR37);
     // The simulation loses 5.0 dB at 1 kHz when R37 goes from 0 to 1 Mohm.
     CHECK_THAT(at1k - smallSignalGainDb(1000.0, kFlat), WithinAbs(-5.0, 1.5));
-    const Point points[] = {{30.0, 3.0},   {100.0, -2.8}, {200.0, -5.0},
-                            {500.0, -3.3}, {2000.0, 2.6}, {5000.0, 4.2}};
+    const Point points[] = {{30.0, 1.4},   {100.0, -1.0}, {200.0, -3.2},
+                            {500.0, -2.6}, {2000.0, 2.5}, {5000.0, 4.3}};
     for (const Point &point : points) {
         INFO(point.hz << " Hz");
         CHECK_THAT(smallSignalGainDb(point.hz, kMaximumR37) - at1k, WithinAbs(point.db, 1.2));
@@ -95,7 +97,7 @@ TEST_CASE("la_aa_sidechain: panel voltage against level has a ceiling", "[sanity
         double wiperPeak;
         double rms;
     };
-    const Row rows[] = {{0.05, 24.3}, {0.1, 43.6}, {0.2, 69.4}, {0.4, 93.2}, {0.8, 103.9}};
+    const Row rows[] = {{0.05, 26.0}, {0.1, 46.2}, {0.2, 72.6}, {0.4, 95.9}, {0.8, 105.8}};
     for (const Row &row : rows) {
         INFO(row.wiperPeak << " V peak at the wiper");
         CHECK_THAT(panelRms(row.wiperPeak), WithinRel(row.rms, 0.15));
