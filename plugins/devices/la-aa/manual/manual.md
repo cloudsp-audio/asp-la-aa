@@ -340,8 +340,8 @@ Click the oversampling button (9) to open its menu:
 
 | Row | Choices | Starts at |
 |---|---|---|
-| **Real-time** (playback and recording) | 1x, 2x, 4x | 1x |
-| Phase for real-time | Zero latency, Linear phase | Zero latency |
+| **Real-time** (playback and recording) | 1x, 2x, 4x | 2x |
+| Phase for real-time | Zero latency, Linear phase | Linear phase |
 | **Offline** (render and export) | 1x, 2x, 4x | 4x |
 | Phase for offline | Zero latency, Linear phase | Zero latency |
 
@@ -352,7 +352,8 @@ Click the oversampling button (9) to open its menu:
 - **Linear phase** (shown as LP) keeps the phase untouched, but adds a small delay. Your DAW
   compensates for it.
 
-The button shows the real-time setting, for example "1x ZL" or "2x LP". The bottom of the menu
+The button shows the real-time setting. At first it reads "2x LP"; after you change it, it might
+read "1x ZL". The bottom of the menu
 always shows the real-time latency in samples and milliseconds, whatever mode your DAW is in. After
 an export, it also shows how long the last offline render took and at which oversampling.
 
@@ -555,7 +556,7 @@ are named only to say what was measured; their owners have not endorsed or revie
 These graphs come from our own test tones (1 kHz unless stated), run through the finished plugin at
 48 kHz. They show what the plugin does, so you know what to expect. Each graph answers one
 question, and the text under it says how to read it. Four plugins are measured the same way and
-drawn together: ASP LA-AA 1.0.0, UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA
+drawn together: ASP LA-AA 1.1.0, UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA
 3.1.0. Unless a graph says otherwise, the plugin is otherwise at its start values.
 
 **How the levels were matched.**
@@ -623,7 +624,7 @@ The other three plugins, after a note that left 15.5 dB (UADx LA-2A), 15.6 dB (R
 
 | Plugin | Left after 0.5 s | Left after 2 s |
 |---|---|---|
-| ASP LA-AA 1.0.0 | 2.29 dB | 0.33 dB |
+| ASP LA-AA 1.1.0 | 2.29 dB | 0.33 dB |
 | UADx LA-2A 1.0.13 | 2.33 dB | 0.55 dB |
 | Relic RF-2A 0.5.5 | 2.09 dB | 0.17 dB |
 | Analog Obsession LALA 3.1.0 | 9.06 dB | 2.68 dB |
@@ -646,7 +647,7 @@ Where 1 % distortion is reached (100 Hz and 1 kHz give the same points):
 
 | Plugin | PEAK REDUCTION 0 | PEAK REDUCTION 60 (100 Hz) |
 |---|---|---|
-| ASP LA-AA 1.0.0 | -3 dBFS in | -22 dBFS in |
+| ASP LA-AA 1.1.0 | -3 dBFS in | -22 dBFS in |
 | UADx LA-2A 1.0.13 | -3 dBFS in | -23 dBFS in |
 | Relic RF-2A 0.5.5 | -6 dBFS in | -20 dBFS in |
 | Analog Obsession LALA 3.1.0 | -1 dBFS in | -1 dBFS in |
