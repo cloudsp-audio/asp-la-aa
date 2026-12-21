@@ -680,8 +680,9 @@ overtones.
 | Harmonics at 10 dB of reduction, PEAK REDUCTION 100 | second about -77 dBc, third about -54 dBc |
 | Side-chain at flat (Side-chain High 0) | 100 Hz causes about 1.6 dB more reduction than 1 kHz |
 
-- **No real hardware was measured.** Everything here is a measurement of the plugin alone, and of
-  three other software plugins next to it. The numbers do not show how close it is to any particular
+- **The model is built from the original hardware:** its circuit and published measurements of real
+  units, with UADx LA-2A 1.0.13 as a main reference beside them. Everything here is a measurement of
+  the plugin and of three other software plugins next to it. The numbers do not show how close it is to any particular
   unit.
 - Old hardware units differ from each other: their optical cells age and their tubes vary. A real
   unit can compress more or less than this plugin at the same knob settings.

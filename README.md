@@ -49,7 +49,7 @@ We measured ASP LA-AA in our own lab at 48 kHz with steady test tones and single
 
 How to read these honestly:
 
-- The other plugins in the graphs are UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA 3.1.0. No real hardware was measured, so the graphs show how the plugins differ, not which one is closest to any real unit.
+- The other plugins in the graphs are UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA 3.1.0. The graphs show plugins only, so they show how the plugins differ, not which one is closest to any real unit. Our model itself is built from the hardware's circuit and published measurements of real units, with UADx LA-2A 1.0.13 as a main reference beside them.
 - While developing ASP we used UADx LA-2A as our reference, so those two lying close is by design.
 - UADx LA-2A, Relic RF-2A and Analog Obsession LALA are trademarks of their respective owners. They are named only to say what was measured; their owners have not endorsed or reviewed this plugin.
 - Old hardware units also differ from each other.

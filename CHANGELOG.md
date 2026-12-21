@@ -6,8 +6,9 @@ All notable changes to this project are listed here. Versions follow
 ## [1.1.0] - 2026-12-21
 
 **Sound**
-- The sound was refitted to measurements of UADx LA-2A 1.0.13 at the same knob positions. No
-  hardware was measured.
+- The model is still built from the original hardware: its circuit and published measurements of
+  real units. In 1.1.0 we added UADx LA-2A 1.0.13 as a main reference beside that hardware data and
+  refitted the sound to it at the same knob positions.
 - New optical cell. Gain movement inside one 60 Hz bass cycle at PEAK REDUCTION 50 fell from
   4.35 dB to 0.97 dB (reference: 0.86 dB). Measured right after the cell was replaced.
 - Compression follows the reference more closely: a -12 dBFS tone at PEAK REDUCTION 75 now loses
