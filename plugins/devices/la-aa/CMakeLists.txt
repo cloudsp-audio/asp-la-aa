@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
-# One version for the whole suite (naming D7): the root VERSION file, e.g. "0.1.0".
-set(ANALOG_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../../VERSION")
+# Each plugin has its own version: the VERSION file in this folder.
+set(ANALOG_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
 if(NOT EXISTS "${ANALOG_VERSION_FILE}")
-    message(FATAL_ERROR "The root VERSION file is missing: ${ANALOG_VERSION_FILE}")
+    message(FATAL_ERROR "The VERSION file is missing: ${ANALOG_VERSION_FILE}")
 endif()
 file(STRINGS "${ANALOG_VERSION_FILE}" ANALOG_VERSION LIMIT_COUNT 1)
 string(STRIP "${ANALOG_VERSION}" ANALOG_VERSION)

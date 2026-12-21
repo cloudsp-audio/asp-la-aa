@@ -13,7 +13,7 @@ DEVICE = ROOT / "plugins/devices/la-aa"
 BUILT = ROOT / "build/plugins/devices/la-aa/la_aa_plugin_artefacts/Release"
 NAME = "ASP LA-AA"
 MANUAL = DEVICE / "manual" / f"{NAME} Manual.pdf"
-VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+VERSION = (DEVICE / "VERSION").read_text(encoding="utf-8").strip()
 SYSTEM = platform.system()
 LABEL = {"Windows": "Windows-x64", "Darwin": "macOS-universal", "Linux": "Linux-x64"}[SYSTEM]
 
