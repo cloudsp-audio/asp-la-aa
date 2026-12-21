@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
-# Each plugin has its own version: the VERSION file in this folder.
-set(ANALOG_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+# Each plugin has its own version: VERSION.txt in this folder (not "VERSION": on macOS it shadows <version>).
+set(ANALOG_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/VERSION.txt")
 if(NOT EXISTS "${ANALOG_VERSION_FILE}")
-    message(FATAL_ERROR "The VERSION file is missing: ${ANALOG_VERSION_FILE}")
+    message(FATAL_ERROR "VERSION.txt is missing: ${ANALOG_VERSION_FILE}")
 endif()
 file(STRINGS "${ANALOG_VERSION_FILE}" ANALOG_VERSION LIMIT_COUNT 1)
 string(STRIP "${ANALOG_VERSION}" ANALOG_VERSION)
