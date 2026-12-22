@@ -2,6 +2,8 @@
 
 ![ASP LA-AA plugin window](plugins/devices/la-aa/manual/images/plugin.png)
 
+**[Download](https://cloudsp.gumroad.com/l/la-aa)** · VST3 and CLAP · Windows, macOS, Linux
+
 A tube optical leveling amplifier, as a free audio plugin (VST3 and CLAP).
 
 - **ASP** stands for **Analog Simulation Project**: a series of plugins by ClouDSP that model
@@ -22,6 +24,17 @@ A tube optical leveling amplifier, as a free audio plugin (VST3 and CLAP).
 - A VU meter that shows gain reduction or output level.
 - Input and output trims, dry/wet mix, A/B compare and factory presets.
 - Optional oversampling (1x, 2x or 4x), with separate settings for playback and rendering.
+
+## How it was made
+
+- **Published sources first.** We built the hardware spec from what we could find: official
+  material from the original makers, plus articles, measurements, recordings and write-ups shared
+  by audio engineers and enthusiasts.
+- **Then our main software reference.** We fitted the model against UADx LA-2A 1.0.13, so expect
+  those two to lie close.
+- **Then side by side.** We measured it next to UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and
+  Analog Obsession LALA 3.1.0.
+- We do not claim how close it is to any particular unit. Old units also differ from each other.
 
 ## How it measures
 
@@ -49,10 +62,8 @@ We measured ASP LA-AA in our own lab at 48 kHz with steady test tones and single
 
 How to read these honestly:
 
-- The other plugins in the graphs are UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA 3.1.0. The graphs show plugins only, so they show how the plugins differ, not which one is closest to any real unit. Our model itself is built from the hardware's circuit and published measurements of real units, with UADx LA-2A 1.0.13 as a main reference beside them.
-- While developing ASP we used UADx LA-2A as our reference, so those two lying close is by design.
+- The other plugins in the graphs are UADx LA-2A 1.0.13, Relic RF-2A 0.5.5 and Analog Obsession LALA 3.1.0. The graphs show plugins only, so they show how the plugins differ, not which one is closest to any real unit.
 - UADx LA-2A, Relic RF-2A and Analog Obsession LALA are trademarks of their respective owners. They are named only to say what was measured; their owners have not endorsed or reviewed this plugin.
-- Old hardware units also differ from each other.
 - The ratio of an optical compressor is not fixed: it changes with level and with the recent history of the signal. The curves are a guide only.
 
 Each graph is explained in the [user manual](plugins/devices/la-aa/manual/manual.md#10-how-it-measures).
@@ -87,7 +98,8 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/"ASP LA-AA.clap"
 
 A plugin you build yourself on your own Mac does not need this.
 
-## Build from source
+<details>
+<summary><b>Build from source</b> (for developers)</summary>
 
 You need:
 
@@ -170,6 +182,8 @@ Copy them into your plugin folder:
 Or use the script, which runs the same commands: `python scripts/build.py` (add `--tests` for the
 tests).
 
+</details>
+
 ## Contributing
 
 Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
@@ -183,7 +197,7 @@ and its licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 ## Independence and trademarks
 
 ASP LA-AA is an independent work by ClouDSP. We studied publicly available information about how
-the original hardware works and wrote our own model from that research.
+the original hardware works, measured the output of existing software, and wrote our own model.
 
 - It is not made, licensed, sponsored or endorsed by the maker of the original hardware or by any
   other company, and ClouDSP has no connection to them.
